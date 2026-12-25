@@ -45,9 +45,9 @@ export const EMBLEMS = [
     </svg>`
   },
   {
-    id: "milei",
-    name: "Milei",
-    desc: "El León heráldico en bronce y pizarra",
+    id: "leon",
+    name: "León",
+    desc: "León heráldico en bronce y pizarra",
     svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
       ${BEZEL_OUTER}
       <circle cx="32" cy="32" r="23.8" fill="#252e3a"/>
@@ -77,7 +77,7 @@ export const EMBLEMS = [
   },
   {
     id: "cia",
-    name: "CIA / EE.UU.",
+    name: "CIA",
     desc: "Águila americana y escudo listado",
     svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
       ${BEZEL_OUTER}
@@ -181,7 +181,8 @@ const LEGACY_EMBLEM_MAP = {
   otan: "cia",
   corona: "roma",
   oriente: "china",
-  condor: "milei",
+  condor: "leon",
+  milei: "leon",
   laureles: "napoleon",
   onu: "egipto"
 };
