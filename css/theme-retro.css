@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Morris Roman";
+  src: url("../assets/fonts/MorrisRoman-Black.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --wood-dark: #18110c;
   --wood-mid: #251a13;
@@ -19,6 +27,7 @@
   --olive-hover: #25552f;
   --navy: #24426b;
   --navy-hover: #1b3354;
+  --font-display: "Morris Roman", "Cinzel", "Palatino Linotype", Georgia, serif;
   --font-serif: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --font-sans: "Alegreya Sans", "Trebuchet MS", "Segoe UI", sans-serif;
 }
@@ -165,8 +174,10 @@ button.btn-ink:hover:not(:disabled) {
 }
 
 .modal-card h2 {
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.75rem;
+  letter-spacing: 0.5px;
   margin-bottom: 10px;
   color: var(--ink);
 }

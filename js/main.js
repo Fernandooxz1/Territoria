@@ -720,12 +720,12 @@ function renderSidebar() {
     const modTag = (txt, title) => `<span class="fort-battle-tag" title="${title}">${txt}</span>`;
     const attTags = [];
     if (liveMods.cannon) attTags.push(modTag("💣 +1 dado", "Cañonero: tira un dado extra y anula el Fuerte"));
-    if (liveMods.pinza) attTags.push(modTag("🤝 +1", "Pinza: +1 al dado más alto"));
-    if (liveMods.attEncircled) attTags.push(modTag("⛓ -1", "Cercado: -1 al dado más alto"));
+    if (liveMods.pinza) attTags.push(modTag("Pinza +1", "Pinza: +1 al dado más alto"));
+    if (liveMods.attEncircled) attTags.push(modTag("Cerco -1", "Cercado: -1 al dado más alto"));
     const defTags = [];
     if (liveMods.fortActive) defTags.push(modTag("🏰 +1 dado", "Fuerte: dado extra de defensa"));
     if (liveMods.fortAnnulled) defTags.push(modTag("🏰 anulado", "El Cañonero anula el Fuerte"));
-    if (liveMods.defEncircled) defTags.push(modTag("⛓ -1", "Cercado: -1 al dado más alto"));
+    if (liveMods.defEncircled) defTags.push(modTag("Cerco -1", "Cercado: -1 al dado más alto"));
     document.getElementById("battle-att-name").innerHTML = escapeHtml(from) + attTags.join("");
     document.getElementById("battle-def-name").innerHTML = escapeHtml(to) + defTags.join("");
     document.getElementById("battle-att-armies").textContent = `${attNode.armies} ejérc.`;

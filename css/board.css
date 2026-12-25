@@ -43,12 +43,11 @@ body.in-game {
 }
 
 .dom-label {
-  font-family: var(--font-serif);
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  letter-spacing: 0.6px;
   color: var(--brass-light);
-  font-weight: 800;
+  font-weight: 400;
   flex-shrink: 0;
 }
 
@@ -276,9 +275,9 @@ body.in-game {
   border: 1.5px solid var(--brass);
   border-radius: 999px;
   padding: 6px 18px;
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: 0.9rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.08rem;
   letter-spacing: 0.5px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
 }
@@ -410,8 +409,9 @@ body.in-game {
   border: 2px solid var(--brass);
   border-radius: 999px;
   padding: 6px 16px 6px 8px;
-  font-family: var(--font-serif);
-  font-size: 0.94rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.08rem;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
 }
 
@@ -521,9 +521,9 @@ body.in-game {
 }
 
 .tarot-country {
-  font-family: var(--font-serif);
-  font-weight: 800;
-  font-size: 0.96rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.18rem;
   letter-spacing: 0.4px;
 }
 
@@ -617,9 +617,9 @@ body.in-game {
 }
 
 .cont-pop-title {
-  font-family: var(--font-serif);
-  font-weight: 800;
-  font-size: 0.9rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.12rem;
   margin-bottom: 2px;
 }
 
@@ -668,13 +668,12 @@ body.in-game {
 }
 
 .box-title {
-  font-family: var(--font-serif);
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  color: var(--ink-muted);
-  margin-bottom: 6px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  letter-spacing: 0.45px;
+  color: #46311f;
+  margin-bottom: 5px;
+  font-weight: 400;
 }
 
 .turn-header {
@@ -1266,8 +1265,8 @@ body.lite-mode .countries-ink-layer {
 }
 
 .victory-stats-title {
-  font-family: var(--font-serif);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: 0.86rem;
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -1325,13 +1324,13 @@ body.lite-mode .country-fort-eligible {
 }
 
 .country-name {
-  font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.45px;
-  fill: #211409;
-  stroke: rgba(247, 237, 214, 0.92);
-  stroke-width: 2.9px;
+  font-family: "Alegreya Sans", "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+  font-size: 10.6px;
+  font-weight: 800;
+  letter-spacing: 0.55px;
+  fill: #1b1007;
+  stroke: rgba(251, 243, 224, 0.96);
+  stroke-width: 3.2px;
   paint-order: stroke;
   stroke-linejoin: round;
   text-anchor: middle;

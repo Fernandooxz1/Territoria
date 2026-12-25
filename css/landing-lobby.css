@@ -54,12 +54,13 @@
 }
 
 .brand-title {
-  font-family: var(--font-serif);
-  font-size: 2.1rem;
-  letter-spacing: 2px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.55rem;
+  letter-spacing: 1.4px;
+  line-height: 1.05;
   color: var(--brass-light);
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
-  text-transform: uppercase;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.78);
 }
 
 .brand-sub {
@@ -229,8 +230,10 @@
 }
 
 .mode-card h2 {
-  font-family: var(--font-serif);
-  font-size: 1.3rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.56rem;
+  letter-spacing: 0.4px;
   color: var(--ink);
 }
 
@@ -272,10 +275,11 @@
 }
 
 .slots-head h3 {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
+  font-weight: 400;
   color: var(--brass-light);
-  font-size: 1.12rem;
-  letter-spacing: 0.5px;
+  font-size: 1.38rem;
+  letter-spacing: 0.6px;
 }
 
 .slots-head span {
@@ -317,9 +321,10 @@
 }
 
 .slot-title {
-  font-family: var(--font-serif);
-  font-weight: 800;
-  font-size: 1rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.18rem;
+  letter-spacing: 0.3px;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -555,8 +560,10 @@
 }
 
 .lobby-panel h2 {
-  font-family: var(--font-serif);
-  font-size: 1.2rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.45rem;
+  letter-spacing: 0.4px;
   color: var(--ink);
   display: flex;
   align-items: center;

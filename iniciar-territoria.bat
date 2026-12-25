@@ -50,6 +50,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "        elseif ($filePath -like '*.png') { $res.ContentType = 'image/png' }" ^
   "        elseif ($filePath -like '*.jpg' -or $filePath -like '*.jpeg') { $res.ContentType = 'image/jpeg' }" ^
   "        elseif ($filePath -like '*.webp') { $res.ContentType = 'image/webp' }" ^
+  "        elseif ($filePath -like '*.ttf') { $res.ContentType = 'font/ttf' }" ^
+  "        elseif ($filePath -like '*.woff2') { $res.ContentType = 'font/woff2' }" ^
   "        elseif ($filePath -like '*.ico') { $res.ContentType = 'image/x-icon' }" ^
   "        else { $res.ContentType = 'application/octet-stream' }" ^
   "        $res.StatusCode = 200;" ^
