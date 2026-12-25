@@ -1,0 +1,210 @@
+:root {
+  --wood-dark: #18110c;
+  --wood-mid: #251a13;
+  --wood-light: #36271c;
+  --wood-border: #5a3f28;
+  --parchment: #efe3c6;
+  --parchment-2: #e4d3ae;
+  --parchment-3: #d6c196;
+  --parchment-border: #b39562;
+  --ink: #24180f;
+  --ink-muted: #5f4833;
+  --cream: #f6ecd5;
+  --cream-muted: #cbb994;
+  --brass: #c59540;
+  --brass-light: #e5bf70;
+  --wax: #8f2222;
+  --wax-hover: #731818;
+  --olive: #2f6b3b;
+  --olive-hover: #25552f;
+  --navy: #24426b;
+  --navy-hover: #1b3354;
+  --font-serif: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-sans: "Alegreya Sans", "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: radial-gradient(circle at 30% 15%, #2b1d14 0%, var(--wood-dark) 75%);
+  color: var(--ink);
+  min-height: 100vh;
+  user-select: none;
+}
+
+.settings-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-range-wrap input[type="range"] {
+  width: 120px;
+  accent-color: var(--wax);
+  cursor: pointer;
+}
+
+.settings-val {
+  min-width: 38px;
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.hidden {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border: 1px solid var(--wood-border);
+  background: var(--parchment-2);
+  color: var(--ink);
+  box-shadow: 0 2px 0 rgba(24, 17, 12, 0.25);
+  transition: background 0.15s, transform 0.05s, opacity 0.15s, border-color 0.15s;
+}
+
+button:hover:not(:disabled) {
+  background: var(--parchment-3);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(24, 17, 12, 0.25);
+}
+
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+button.btn-brass {
+  background: linear-gradient(180deg, var(--brass-light) 0%, var(--brass) 100%);
+  border-color: #7c581c;
+  color: #1f1408;
+}
+button.btn-brass:hover:not(:disabled) {
+  background: linear-gradient(180deg, #edd08c 0%, #cf9f48 100%);
+}
+
+button.btn-olive {
+  background: linear-gradient(180deg, #3c824a 0%, var(--olive) 100%);
+  border-color: #1c4424;
+  color: #f8f5ea;
+}
+button.btn-olive:hover:not(:disabled) {
+  background: linear-gradient(180deg, #357442 0%, var(--olive-hover) 100%);
+}
+
+button.btn-wax {
+  background: linear-gradient(180deg, #ab2d2d 0%, var(--wax) 100%);
+  border-color: #5b1212;
+  color: #fdf6e9;
+}
+button.btn-wax:hover:not(:disabled) {
+  background: linear-gradient(180deg, #982525 0%, var(--wax-hover) 100%);
+}
+
+button.btn-navy {
+  background: linear-gradient(180deg, #31588d 0%, var(--navy) 100%);
+  border-color: #152944;
+  color: #f6f3ea;
+}
+button.btn-navy:hover:not(:disabled) {
+  background: linear-gradient(180deg, #284b7a 0%, var(--navy-hover) 100%);
+}
+
+button.btn-ink {
+  background: var(--wood-light);
+  border-color: var(--wood-border);
+  color: var(--cream);
+}
+button.btn-ink:hover:not(:disabled) {
+  background: #463325;
+}
+
+/* Overlays y Modales estilo expediente pergamino */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 10, 6, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 20px;
+}
+
+.modal-card {
+  background: linear-gradient(165deg, #f3e8ce 0%, var(--parchment-2) 100%);
+  color: var(--ink);
+  border: 2px solid var(--brass);
+  outline: 3px solid rgba(36, 24, 15, 0.75);
+  border-radius: 12px;
+  padding: 24px 28px;
+  max-width: 440px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), inset 0 0 32px rgba(138, 109, 67, 0.22);
+}
+
+.modal-card h2 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+
+.modal-card p {
+  color: var(--ink-muted);
+  margin-bottom: 14px;
+  line-height: 1.45;
+}
+
+.mini-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+  border: 1px solid rgba(24, 17, 12, 0.55);
+}
+
+.emblem-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  background: #fbf4e2;
+  color: var(--ink);
+  border: 1px solid var(--parchment-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+  outline: 2px solid var(--brass);
+  border-color: var(--brass);
+}
