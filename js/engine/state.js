@@ -1,6 +1,6 @@
 import { COUNTRIES, COUNTRY_NAMES, PLAYER_COLORS } from "../data/map-data.js";
 import { createShuffledDeck, normalizeCard } from "../data/cards.js";
-import { EMBLEMS } from "../data/emblems.js";
+import { EMBLEMS, getEmblem } from "../data/emblems.js";
 import { dealObjectives } from "../data/objectives.js";
 import { createClockState, ensureClockCompatibility } from "./clock.js";
 import { reinforcementsFor, shuffle } from "./rules.js";
@@ -106,7 +106,7 @@ export function createGameState(playerConfigs, winTarget, useSecret = true, opts
 export function ensureStateCompatibility(st) {
   if (!st || !Array.isArray(st.players) || !st.map) return null;
   st.players.forEach((p, idx) => {
-    if (!p.emblemId) p.emblemId = EMBLEMS[idx % EMBLEMS.length].id;
+    p.emblemId = getEmblem(p.emblemId || EMBLEMS[idx % EMBLEMS.length].id).id;
     if (!Array.isArray(p.cards)) p.cards = [];
     else p.cards = p.cards.map((c, ci) => normalizeCard(c, ci));
     if (typeof p.tradesDone !== "number") p.tradesDone = 0;

@@ -38,7 +38,7 @@ export function initLanding({ onStartLocal, onLoadSlot, onHostSlot, onCreateOnli
     const emb = getEmblem(profile.emblemId);
 
     previewEl.innerHTML = `
-      <span class="profile-preview-badge" style="background:${color.hex}">${emblemSvgHtml(emb.id, 24)}</span>
+      <span class="profile-preview-badge" style="background:${color.hex}">${emblemSvgHtml(emb.id, 28)}</span>
       <div>
         <div style="font-weight:800;font-size:0.98rem;">${escapeHtml(profile.nickname || "Comandante")}</div>
         <div style="font-size:0.76rem;color:var(--ink-muted);">${color.name} · ${emb.name}</div>
@@ -67,7 +67,7 @@ export function initLanding({ onStartLocal, onLoadSlot, onHostSlot, onCreateOnli
       btn.className = "emblem-btn" + (e.id === profile.emblemId ? " active" : "");
       btn.dataset.emblem = e.id;
       btn.title = e.desc;
-      btn.innerHTML = `${emblemSvgHtml(e.id, 20)}<span>${e.name}</span>`;
+      btn.innerHTML = `${emblemSvgHtml(e.id, 24)}<span>${e.name}</span>`;
       btn.addEventListener("click", () => {
         profile.emblemId = e.id;
         saveProfile(profile);

@@ -1,6 +1,6 @@
 import { ownedCountries } from "../engine/rules.js";
 import { ensureStateCompatibility } from "../engine/state.js";
-import { EMBLEMS } from "../data/emblems.js";
+import { EMBLEMS, getEmblem } from "../data/emblems.js";
 
 const PROFILE_KEY = "territoria_profile";
 const SLOTS_KEY = "territoria_slots";
@@ -75,7 +75,7 @@ export function loadProfile() {
     return {
       nickname: (parsed.nickname || DEFAULT_PROFILE.nickname).slice(0, 18),
       colorIdx: typeof parsed.colorIdx === "number" ? Math.max(0, Math.min(5, parsed.colorIdx)) : 0,
-      emblemId: EMBLEMS.some((e) => e.id === parsed.emblemId) ? parsed.emblemId : DEFAULT_PROFILE.emblemId
+      emblemId: getEmblem(parsed.emblemId).id
     };
   } catch (_) {
     return { ...DEFAULT_PROFILE };
