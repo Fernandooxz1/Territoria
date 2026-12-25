@@ -146,6 +146,34 @@ export function renderAimOverlay(aimState) {
         class: "aim-pill-text"
       }, labelTxt));
       aim.appendChild(pill);
+    } else if (!isRemote && aimState.preview) {
+      const { lead = "", leadColor = "#fde68a", detail = "", borderColor = colorHex } = aimState.preview;
+      const fullTxt = lead && detail ? `${lead} · ${detail}` : (lead || detail);
+      if (fullTxt) {
+        const pillW = Math.min(290, Math.max(52, Math.round(fullTxt.length * 5.45 + 22)));
+        const pillX = Math.max(12, Math.min(1188 - pillW, toC.x - pillW / 2));
+        const pillY = toC.y < 68 ? Math.min(674, toC.y + 37) : Math.max(20, toC.y - 33);
+        const pill = svgEl("g", { class: "aim-pill-group aim-preview-pill" });
+        pill.appendChild(svgEl("rect", {
+          x: pillX, y: pillY - 12.5, width: pillW, height: 23, rx: 11.5,
+          fill: "rgba(20, 13, 8, 0.94)", stroke: borderColor, "stroke-width": 1.6
+        }));
+        const txtEl = svgEl("text", {
+          x: pillX + pillW / 2, y: pillY + 3,
+          class: "aim-pill-text"
+        });
+        if (lead) {
+          txtEl.appendChild(svgEl("tspan", { fill: leadColor, "font-weight": "900" }, lead));
+        }
+        if (detail) {
+          txtEl.appendChild(svgEl("tspan", {
+            fill: "#f6ecd5",
+            "font-weight": "700"
+          }, lead ? ` · ${detail}` : detail));
+        }
+        pill.appendChild(txtEl);
+        aim.appendChild(pill);
+      }
     }
     return;
   }

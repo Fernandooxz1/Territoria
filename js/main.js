@@ -319,6 +319,65 @@ function startClockLoop() {
   }, 250);
 }
 
+function buildTacticalAimPreview(from, to) {
+  if (!state || !isMyTurn() || state.battle || !from || !to || from === to) return null;
+  const attNode = state.map[from];
+  const defNode = state.map[to];
+  if (!attNode || !defNode) return null;
+
+  if (state.phase === "attack") {
+    if (typeof attNode.armies !== "number" || typeof defNode.armies !== "number") return null;
+    if (attNode.armies < 2 || defNode.armies < 1) return null;
+    const mods = battleModifiers(state, from, to);
+    const tags = [];
+    if (mods.cannon) tags.push("Cañón +1d");
+    if (mods.pinza) tags.push("Pinza +1");
+    if (mods.fortActive) tags.push("Fuerte +1d");
+    if (mods.fortAnnulled) tags.push("Fuerte ✕");
+    if (mods.defEncircled) tags.push("Cerco -1");
+    if (mods.attEncircled) tags.push("Atq -1");
+
+    if (state.showOdds !== false) {
+      const odds = computeBattleOdds(attNode.armies, defNode.armies, mods);
+      const toneColor = odds.winPct >= 65 ? "#86efac" : odds.winPct <= 35 ? "#fca5a5" : "#fde68a";
+      return {
+        lead: `${odds.winPct}%`,
+        leadColor: toneColor,
+        detail: tags.join(" · "),
+        borderColor: toneColor
+      };
+    }
+    if (tags.length === 0) return null;
+    return {
+      lead: "",
+      leadColor: "#f6ecd5",
+      detail: tags.join(" · "),
+      borderColor: "#e5bf70"
+    };
+  }
+
+  if (state.phase === "fortify") {
+    const movable = movableArmiesForFortify(state, from);
+    if (movable <= 0) return null;
+    if (airMode && (state.tactical?.airCharges || 0) > 0) {
+      const maxAir = Math.min(AIRLIFT_MAX_TROOPS, movable);
+      return {
+        lead: "Aéreo",
+        leadColor: "#fde68a",
+        detail: `hasta ${maxAir}`,
+        borderColor: "#e5bf70"
+      };
+    }
+    return {
+      lead: "Mover",
+      leadColor: "#f6ecd5",
+      detail: `hasta ${movable}`,
+      borderColor: currentPlayer(state)?.color?.hex || "#e5bf70"
+    };
+  }
+  return null;
+}
+
 function refreshAimOverlay() {
   if (!state || state.paused || state.winnerId !== null) {
     clearAimOverlay();
@@ -342,6 +401,7 @@ function refreshAimOverlay() {
     return;
   }
   if (isMyTurn() && localAimState) {
+    localAimState.preview = buildTacticalAimPreview(localAimState.from, localAimState.to);
     renderAimOverlay(localAimState);
     return;
   }
@@ -379,13 +439,17 @@ function handleCountryHover(countryName) {
     const valid = (state.phase === "attack" && targetOwner !== activeP.id)
       || (state.phase === "fortify" && targetOwner === activeP.id);
     if (valid) {
+      if (localAimState && localAimState.from === from && localAimState.to === countryName && localAimState.phase === state.phase) {
+        return;
+      }
       localAimState = {
         from,
         to: countryName,
         phase: state.phase,
         colorHex: activeP.color.hex,
         playerName: activeP.name,
-        isRemote: false
+        isRemote: false,
+        preview: buildTacticalAimPreview(from, countryName)
       };
       sendAimToPeers({ from, to: countryName });
       refreshAimOverlay();
