@@ -103,5 +103,9 @@ export function getEmblem(id) {
 
 export function emblemSvgHtml(id, size = 20) {
   const emb = getEmblem(id);
-  return `<span class="emblem-inline" style="width:${size}px;height:${size}px;" title="${emb.name}">${emb.svg}</span>`;
+  const sizedSvg = emb.svg.replace(
+    "<svg ",
+    `<svg width="${size}" height="${size}" aria-hidden="true" `
+  );
+  return `<span class="emblem-inline" style="width:${size}px;height:${size}px;" title="${emb.name}">${sizedSvg}</span>`;
 }

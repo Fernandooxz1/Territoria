@@ -76,6 +76,17 @@ body.in-game {
   border-color: var(--wood-border);
 }
 
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+}
+
+.mute-btn.icon-btn {
+  padding: 4px 8px;
+}
+
 #board-stage {
   flex: 1;
   min-height: 0;
@@ -95,6 +106,8 @@ body.in-game {
 
 #map-canvas-frame {
   position: relative;
+  width: 100%;
+  max-height: 100%;
   width: min(100cqw, calc(100cqh * 1200 / 700));
   height: min(100cqh, calc(100cqw * 700 / 1200));
   aspect-ratio: 1200 / 700;
@@ -442,6 +455,7 @@ body.in-game {
   width: 100%;
   height: 100%;
   position: relative;
+  -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -453,12 +467,14 @@ body.in-game {
 .card-face {
   position: absolute;
   inset: 0;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   border-radius: 14px;
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72);
 }
 
 .card-face-back {
+  transform: rotateY(0deg);
   background: radial-gradient(circle at center, #3d2a1c 0%, #1d130c 85%);
   border: 3px solid var(--brass);
   display: flex;
@@ -1067,6 +1083,13 @@ table.players-table tr.dead-row {
 
 body.lite-mode .countries-ink-layer {
   filter: none;
+}
+
+/* En pantallas táctiles (iPhone/iOS Safari y Android), evitar feDisplacementMap dentro de <mask> + multiply */
+@media (hover: none) and (pointer: coarse) {
+  .countries-ink-layer {
+    filter: none;
+  }
 }
 
 .country-shape.country-watercolor {

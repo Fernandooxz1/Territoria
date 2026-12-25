@@ -4,6 +4,10 @@ import { emblemSvgHtml } from "../data/emblems.js";
 import { currentPlayer, isCountryVisibleTo, movableArmiesForFortify } from "../engine/state.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
+const xlinkNS = "http://www.w3.org/1999/xlink";
+
+export const ICON_EXPAND_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+export const ICON_COLLAPSE_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
 let hoveredContinent = null;
 const lastBounced = {};
 let latestStateRef = null;
@@ -22,7 +26,12 @@ let contPillsGroupEl = null;
 
 export function svgEl(tag, attrs = {}, textContent = null) {
   const el = document.createElementNS(svgNS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, v);
+    if (k === "href" && tag === "image") {
+      el.setAttributeNS(xlinkNS, "xlink:href", v);
+    }
+  }
   if (textContent !== null) el.textContent = textContent;
   return el;
 }
@@ -541,7 +550,7 @@ export function bindMapLeaveListener() {
   expandBtn?.addEventListener("click", () => {
     const centerX = cam.x + cam.w / 2;
     const expanded = document.body.classList.toggle("mob-map-expanded");
-    expandBtn.textContent = expanded ? "⤡" : "⤢";
+    expandBtn.innerHTML = expanded ? ICON_COLLAPSE_SVG : ICON_EXPAND_SVG;
     requestAnimationFrame(() => {
       const effAspect = getEffectiveFrameAspect();
       cam.h = BASE_H;

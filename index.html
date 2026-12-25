@@ -27,7 +27,9 @@
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="hero-badge">Online · Local</span>
-        <button id="btn-settings-landing" type="button" class="btn-ink" title="Ajustes" style="padding:5px 10px;">⚙</button>
+        <button id="btn-settings-landing" type="button" class="btn-ink icon-btn" title="Ajustes" aria-label="Ajustes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
       </div>
     </header>
 
@@ -225,8 +227,12 @@
       <button id="btn-mob-reactions" type="button" class="mute-btn mob-only-landscape" title="Reacciones">💬</button>
       <button id="btn-pause" type="button" class="mute-btn" title="Pausar / reanudar partida">⏸</button>
       <button id="btn-mute" type="button" class="mute-btn" title="Activar/silenciar sonidos">🔊</button>
-      <button id="btn-fullscreen" type="button" class="mute-btn" title="Pantalla completa">⛶</button>
-      <button id="btn-settings-board" type="button" class="mute-btn" title="Ajustes">⚙</button>
+      <button id="btn-fullscreen" type="button" class="mute-btn icon-btn" title="Pantalla completa" aria-label="Pantalla completa">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+      <button id="btn-settings-board" type="button" class="mute-btn icon-btn" title="Ajustes" aria-label="Ajustes">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </div>
     <div id="board-stage">
       <div id="map-canvas-frame">
@@ -237,10 +243,14 @@
         <div id="deal-banner" class="deal-banner hidden"></div>
         <div id="reaction-bubbles" class="reaction-bubbles"></div>
         <div id="map-zoom-controls" class="map-zoom-controls" aria-label="Controles de zoom">
-          <button id="btn-map-expand" type="button" class="mob-only-portrait" title="Ampliar / reducir mapa">⤢</button>
+          <button id="btn-map-expand" type="button" class="mob-only-portrait" title="Ampliar / reducir mapa" aria-label="Ampliar mapa">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
           <button id="btn-zoom-in" type="button" title="Acercar">+</button>
           <button id="btn-zoom-out" type="button" title="Alejar">−</button>
-          <button id="btn-zoom-reset" type="button" title="Centrar mapa" disabled>⌖</button>
+          <button id="btn-zoom-reset" type="button" title="Centrar mapa" aria-label="Centrar mapa" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+          </button>
         </div>
       </div>
     </div>
@@ -433,7 +443,7 @@
 <!-- MODAL AJUSTES PERSONALES -->
 <div id="settings-modal" class="overlay hidden">
   <div class="modal-card" style="max-width:430px;text-align:left;">
-    <h2 style="text-align:center;">⚙ Ajustes</h2>
+    <h2 style="text-align:center;">Ajustes</h2>
 
     <div class="form-row">
       <label for="set-music-enabled">Música medieval</label>

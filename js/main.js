@@ -78,6 +78,7 @@ import { initLobby } from "./ui/lobby.js";
 import { initReactionsBar, showReactionBubble } from "./ui/reactions.js";
 import { initSettingsModal } from "./ui/settings.js";
 import {
+  ICON_EXPAND_SVG,
   bindMapLeaveListener,
   clearAimOverlay,
   clearFxLayer,
@@ -200,7 +201,7 @@ function clearTransientUI() {
   lastRenderedTurnId = null;
   document.body.classList.remove("mob-map-expanded");
   const expBtn = document.getElementById("btn-map-expand");
-  if (expBtn) expBtn.textContent = "⤢";
+  if (expBtn) expBtn.innerHTML = ICON_EXPAND_SVG;
   document.getElementById("reactions-bar")?.classList.remove("mob-reactions-open");
   setMobileTab("actions");
   hideCardDrawOverlay();
@@ -1494,22 +1495,40 @@ document.getElementById("btn-save-cancel").addEventListener("click", () => {
 document.getElementById("btn-victory-new").addEventListener("click", () => returnToLanding());
 document.getElementById("btn-reconnect-cancel")?.addEventListener("click", () => returnToLanding());
 
-// Botón Pantalla Completa
+// Botón Pantalla Completa (con soporte Safari WebKit y ocultamiento automático en iPhone donde iOS lo deshabilita)
+const ICON_FS_ENTER = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>`;
+const ICON_FS_EXIT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>`;
 const btnFullscreen = document.getElementById("btn-fullscreen");
+const fsSupported = Boolean(
+  document.fullscreenEnabled ||
+  document.webkitFullscreenEnabled ||
+  document.documentElement.requestFullscreen ||
+  document.documentElement.webkitRequestFullscreen
+);
+if (btnFullscreen && !fsSupported) {
+  btnFullscreen.classList.add("hidden");
+}
+function getFullscreenEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
 function syncFullscreenBtn() {
   if (!btnFullscreen) return;
-  const active = Boolean(document.fullscreenElement);
-  btnFullscreen.textContent = active ? "🗗" : "⛶";
+  const active = Boolean(getFullscreenEl());
+  btnFullscreen.innerHTML = active ? ICON_FS_EXIT : ICON_FS_ENTER;
   btnFullscreen.title = active ? "Salir de pantalla completa" : "Pantalla completa";
 }
 btnFullscreen?.addEventListener("click", () => {
-  if (document.fullscreenElement) {
-    document.exitFullscreen?.().catch(() => {});
+  if (getFullscreenEl()) {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
   } else {
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    const root = document.documentElement;
+    if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
+    else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
   }
 });
 document.addEventListener("fullscreenchange", syncFullscreenBtn);
+document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
 
 // Atajos de teclado fluidos (Esc, Espacio, Enter, +, -, 0)
 window.addEventListener("keydown", (e) => {
