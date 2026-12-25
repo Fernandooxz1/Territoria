@@ -372,7 +372,8 @@ function handleCountryHover(countryName) {
 
   const activeP = currentPlayer(state);
   const from = state.selectedCountry;
-  if (from && countryName && countryName !== from && COUNTRIES[from]?.neighbors.includes(countryName)) {
+  const isAirHover = state.phase === "fortify" && airMode && (state.tactical?.airCharges || 0) > 0;
+  if (from && countryName && countryName !== from && (COUNTRIES[from]?.neighbors.includes(countryName) || isAirHover)) {
     const targetOwner = state.map[countryName]?.owner;
     const valid = (state.phase === "attack" && targetOwner !== activeP.id)
       || (state.phase === "fortify" && targetOwner === activeP.id);
@@ -1218,8 +1219,15 @@ function handleCountryRightClick(countryName, shiftKey) {
     return;
   }
 
-  if (state.phase === "fortify" && state.selectedCountry) {
-    dispatchAction({ type: "SELECT_COUNTRY", country: null });
+  if (state.phase === "fortify") {
+    if (airMode) {
+      airMode = false;
+      render();
+      return;
+    }
+    if (state.selectedCountry) {
+      dispatchAction({ type: "SELECT_COUNTRY", country: null });
+    }
   }
 }
 
@@ -1717,6 +1725,10 @@ window.addEventListener("keydown", (e) => {
       } else if (fortBuildMode) {
         e.preventDefault();
         fortBuildMode = false;
+        render();
+      } else if (airMode) {
+        e.preventDefault();
+        airMode = false;
         render();
       } else if (state.battle && !isRollingDice) {
         e.preventDefault();

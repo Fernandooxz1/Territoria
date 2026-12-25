@@ -215,7 +215,7 @@ function reinforceState() {
 }
 
 // ---- Costas ----
-ok(isCoastal("Brasil") && !isCoastal("Mongolia") && !isCoastal("Aral") && !isCoastal("Gobi"), "Costas: interiores Aral/Mongolia/Gobi");
+ok(isCoastal("Brasil") && !isCoastal("Mongolia") && !isCoastal("Siberia") && !isCoastal("Aral") && !isCoastal("Gobi"), "Costas: interiores Aral/Siberia/Mongolia/Gobi");
 ok(canTrade([card("Globo", 1), card("Cañón", 2), card("Comodín", 3)]), "canTrade 2 distintas + comodin");
 ok(!canTrade([card("Globo", 1), card("Globo", 2)]), "canTrade 2 cartas = no");
 

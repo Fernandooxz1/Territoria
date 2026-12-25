@@ -4,7 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Territoria</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237d2620' stroke='%23d8ad58' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='23' fill='none' stroke='%23f3dc9c' stroke-width='1.6' stroke-dasharray='3 2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Georgia,serif' font-size='32' font-weight='bold' fill='%23f7e8c1'%3ET%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#18110c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Territoria">
+<meta property="og:title" content="Territoria">
+<meta property="og:description" content="Mesa estratégica online y local · 50 países · 6 continentes">
+<meta property="og:image" content="assets/logo-territoria.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/logo-territoria.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
@@ -19,7 +27,7 @@
   <div class="landing-shell">
     <header class="landing-hero">
       <div class="brand-title-wrap">
-        <div class="brand-seal" aria-hidden="true">T</div>
+        <img src="assets/logo-territoria.png" width="64" height="64" alt="Territoria" class="brand-logo" decoding="async">
         <div>
           <h1 class="brand-title">Territoria</h1>
           <p class="brand-sub">50 países · 6 continentes</p>
@@ -98,6 +106,7 @@
   <div class="lobby-shell">
     <header class="lobby-header">
       <div class="lobby-code-block">
+        <img src="assets/logo-territoria.png" width="46" height="46" alt="" class="lobby-brand-logo" decoding="async">
         <div>
           <div class="profile-label">Código de sala</div>
           <div id="lobby-room-code" class="lobby-room-code">------</div>
@@ -221,6 +230,7 @@
 <div id="game-screen" class="hidden">
   <div id="map-wrap">
     <div id="dominance-bar-wrap">
+      <img src="assets/logo-territoria.png" width="24" height="24" alt="" class="dom-brand-logo" decoding="async">
       <span class="dom-label">Dominio</span>
       <div id="dominance-bar" class="dominance-bar"></div>
       <span id="clock-badge" class="clock-badge hidden" title="Reloj de partida">⏱ 00:00</span>
@@ -437,7 +447,7 @@
     <div id="card-draw-flip-wrap" class="card-draw-flip-wrap hidden">
       <div id="card-draw-flip-card" class="card-draw-flip-card">
         <div class="card-face card-face-back">
-          <div class="card-back-ornament">T</div>
+          <img src="assets/logo-territoria.png" width="90" height="90" alt="" class="card-back-logo" decoding="async">
         </div>
         <div id="card-draw-front" class="card-face card-face-front"></div>
       </div>

@@ -709,17 +709,21 @@ export function applyGameAction(st, action) {
       }
       if (st.phase === "setup1" || st.phase === "setup2" || st.phase === "reinforce") {
         const owned = ownedCountries(st, p.id);
+        const eligible = owned.filter((c) => canReceiveReinforcements(st, c));
+        const pool = eligible.length > 0 ? eligible : owned;
         if (st.continentPending) {
           for (const [contName, qty] of Object.entries(st.continentPending)) {
             if (qty > 0) {
-              const target = owned.find((c) => COUNTRIES[c].continent === contName) || owned[0];
+              const target = pool.find((c) => COUNTRIES[c].continent === contName)
+                || owned.find((c) => COUNTRIES[c].continent === contName)
+                || pool[0];
               if (target) st.map[target].armies += qty;
             }
           }
           st.continentPending = {};
         }
-        if (st.pendingArmies > 0 && owned.length > 0) {
-          st.map[owned[0]].armies += st.pendingArmies;
+        if (st.pendingArmies > 0 && pool.length > 0) {
+          st.map[pool[0]].armies += st.pendingArmies;
           st.pendingArmies = 0;
         }
       }

@@ -202,7 +202,7 @@ for (const name of COUNTRY_NAMES) {
 }
 
 // Países sin salida al mar (no pueden ser Puerto)
-export const INLAND_COUNTRIES = new Set(["Aral", "Mongolia", "Gobi"]);
+export const INLAND_COUNTRIES = new Set(["Aral", "Siberia", "Mongolia", "Gobi"]);
 
 export function isCoastal(name) {
   return Boolean(COUNTRIES[name]) && !INLAND_COUNTRIES.has(name);

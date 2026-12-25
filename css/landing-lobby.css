@@ -35,20 +35,22 @@
   gap: 14px;
 }
 
-.brand-seal {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #b73535 0%, var(--wax) 75%);
-  border: 2px solid var(--brass-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  color: var(--cream);
-  font-family: var(--font-serif);
-  font-weight: 900;
-  font-size: 1.45rem;
+.brand-logo {
+  width: 64px;
+  height: 64px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+}
+
+.lobby-brand-logo {
+  width: 46px;
+  height: 46px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
 
 .brand-title {
