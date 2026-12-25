@@ -114,6 +114,8 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btn-copy-code" type="button" class="btn-brass">Copiar código</button>
           <button id="btn-copy-link" type="button" class="btn-navy">Copiar enlace</button>
+          <button id="btn-share-room" type="button" class="btn-olive" title="Compartir invitación por WhatsApp o menú del celular">Compartir</button>
+          <button id="btn-show-qr" type="button" class="btn-ink" title="Mostrar código QR para escanear con el celular">QR</button>
         </div>
       </div>
       <div class="lobby-header-actions">
@@ -146,12 +148,24 @@
   </div>
 </div>
 
+<!-- MODAL CÓDIGO QR DE SALA -->
+<div id="qr-modal" class="overlay hidden">
+  <div class="modal-card qr-modal-card">
+    <h2>Entrar con celular</h2>
+    <div id="qr-modal-code" class="lobby-room-code qr-room-pill">------</div>
+    <div id="qr-svg-wrap" class="qr-svg-wrap"></div>
+    <p id="qr-modal-note" class="qr-modal-note">Escaneá con la cámara para abrir la sala.</p>
+    <button id="btn-qr-close" type="button" class="btn-brass" style="padding:8px 22px;">Cerrar</button>
+  </div>
+</div>
+
 <!-- OVERLAY RECONEXIÓN AUTOMÁTICA -->
 <div id="reconnect-overlay" class="overlay hidden">
-  <div class="modal-card" style="max-width:400px;">
-    <h2>Reconectando...</h2>
-    <p id="reconnect-status-text">Restableciendo conexión con el anfitrión (1/3)...</p>
-    <div style="display:flex;justify-content:center;margin-top:12px;">
+  <div class="modal-card" style="max-width:410px;">
+    <h2 id="reconnect-title">Reconectando...</h2>
+    <p id="reconnect-status-text">Restableciendo conexión con el anfitrión...</p>
+    <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+      <button id="btn-reconnect-retry" type="button" class="btn-olive">Reintentar ahora</button>
       <button id="btn-reconnect-cancel" type="button" class="btn-ink">Salir al menú</button>
     </div>
   </div>
@@ -512,7 +526,11 @@
     <p id="victory-sub"></p>
     <ul id="victory-objectives" class="victory-objs hidden"></ul>
     <div id="victory-stats" class="victory-stats hidden"></div>
-    <button id="btn-victory-new" type="button" class="btn-brass" style="padding:10px 22px;font-size:1rem;">Volver al menú</button>
+    <p id="victory-rematch-note" class="victory-rematch-note hidden"></p>
+    <div class="victory-actions">
+      <button id="btn-victory-rematch" type="button" class="btn-olive hidden" style="padding:10px 20px;font-size:0.98rem;">Jugar revancha</button>
+      <button id="btn-victory-new" type="button" class="btn-brass" style="padding:10px 20px;font-size:0.98rem;">Volver al menú</button>
+    </div>
   </div>
 </div>
 

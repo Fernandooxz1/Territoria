@@ -13,6 +13,7 @@ function escapeHtml(s) {
 
 export function renderGameModals(state, ctx) {
   const {
+    sessionMode = "local",
     pendingFortify,
     saveModalOpen,
     selectedSaveSlot,
@@ -222,6 +223,30 @@ export function renderGameModals(state, ctx) {
         statsEl.classList.remove("hidden");
       } else {
         statsEl.classList.add("hidden");
+      }
+    }
+
+    const btnRematch = document.getElementById("btn-victory-rematch");
+    const btnNew = document.getElementById("btn-victory-new");
+    const rematchNote = document.getElementById("victory-rematch-note");
+    if (btnRematch && btnNew) {
+      if (sessionMode === "online-host") {
+        btnRematch.textContent = "🔄 Revancha en esta sala";
+        btnRematch.classList.remove("hidden");
+        btnNew.textContent = "Cerrar sala";
+        rematchNote?.classList.add("hidden");
+      } else if (sessionMode === "online-client") {
+        btnRematch.classList.add("hidden");
+        btnNew.textContent = "Salir al menú";
+        if (rematchNote) {
+          rematchNote.textContent = "Si el anfitrión toca Revancha, volvés directo a la sala con todos.";
+          rematchNote.classList.remove("hidden");
+        }
+      } else {
+        btnRematch.textContent = "🔄 Jugar revancha";
+        btnRematch.classList.remove("hidden");
+        btnNew.textContent = "Volver al menú";
+        rematchNote?.classList.add("hidden");
       }
     }
 

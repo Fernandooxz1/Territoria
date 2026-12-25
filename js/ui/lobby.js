@@ -3,6 +3,7 @@ import { EMBLEMS, emblemSvgHtml } from "../data/emblems.js";
 import { describeClockConfig } from "../engine/clock.js";
 import { buildInviteUrl } from "../net/room-code.js";
 import { showToast } from "./feedback.js";
+import { renderQrSvgHtml } from "./qr.js";
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (ch) => (
@@ -40,6 +41,57 @@ export function initLobby({ onLeave, onUpdateRules, onUpdateMySeat, onKickSeat, 
     navigator.clipboard?.writeText(buildInviteUrl(latestLobby.roomCode)).catch(() => {});
     flashCopied(btnCopyLink, "Copiar enlace");
     showToast("Enlace de invitación copiado", "ok");
+  });
+
+  const btnShareRoom = document.getElementById("btn-share-room");
+  const btnShowQr = document.getElementById("btn-show-qr");
+  const qrModal = document.getElementById("qr-modal");
+  const qrModalCode = document.getElementById("qr-modal-code");
+  const qrSvgWrap = document.getElementById("qr-svg-wrap");
+  const qrModalNote = document.getElementById("qr-modal-note");
+
+  btnShareRoom?.addEventListener("click", async () => {
+    if (!latestLobby) return;
+    const code = latestLobby.roomCode;
+    const url = buildInviteUrl(code);
+    const msg = `Sumate a mi sala de Territoria (código ${code}):`;
+    const isCoarseTouch = window.matchMedia?.("(pointer: coarse)")?.matches;
+    if (navigator.share && isCoarseTouch) {
+      try {
+        await navigator.share({ title: "Territoria", text: msg, url });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    navigator.clipboard?.writeText(`${msg} ${url}`).catch(() => {});
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(`${msg} ${url}`)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+    showToast("Invitación lista para WhatsApp (también copiada)", "ok");
+  });
+
+  function closeQrModal() {
+    qrModal?.classList.add("hidden");
+  }
+
+  btnShowQr?.addEventListener("click", () => {
+    if (!latestLobby || !qrModal) return;
+    const code = latestLobby.roomCode;
+    const url = buildInviteUrl(code);
+    if (qrModalCode) qrModalCode.textContent = code;
+    if (qrSvgWrap) qrSvgWrap.innerHTML = renderQrSvgHtml(url, 216);
+    if (qrModalNote) {
+      const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      qrModalNote.textContent = isLocalhost
+        ? "Estás en localhost (solo esta PC). Para jugar con celulares usá el enlace web de Cloudflare."
+        : "Escaneá con la cámara del celular para entrar directo a la sala.";
+    }
+    qrModal.classList.remove("hidden");
+  });
+
+  document.getElementById("btn-qr-close")?.addEventListener("click", closeQrModal);
+  qrModal?.addEventListener("click", (e) => {
+    if (e.target === qrModal) closeQrModal();
   });
 
   document.getElementById("btn-lobby-leave").addEventListener("click", () => {
@@ -293,6 +345,7 @@ export function initLobby({ onLeave, onUpdateRules, onUpdateMySeat, onKickSeat, 
       document.getElementById("lobby-screen").classList.remove("hidden");
     },
     hide() {
+      closeQrModal();
       document.getElementById("lobby-screen").classList.add("hidden");
     },
     setStatus,

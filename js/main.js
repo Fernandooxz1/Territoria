@@ -1,4 +1,4 @@
-import { CONTINENTS, COUNTRIES, COUNTRY_NAMES, BORDER_PAIRS, isCoastal } from "./data/map-data.js";
+import { CONTINENTS, COUNTRIES, COUNTRY_NAMES, BORDER_PAIRS, PLAYER_COLORS, isCoastal } from "./data/map-data.js";
 import { MASTER_DECK, cardSymbol } from "./data/cards.js";
 import { EMBLEMS, emblemSvgHtml } from "./data/emblems.js";
 import {
@@ -45,6 +45,7 @@ import {
   findFirstFreeSlot,
   getOrCreatePlayerToken,
   getRememberedRoom,
+  getRememberedSession,
   loadClientBackup,
   loadProfile,
   loadSettings,
@@ -1015,6 +1016,7 @@ function render() {
   refreshAimOverlay();
   renderSidebar();
   renderGameModals(state, {
+    sessionMode,
     pendingFortify: isMyTurn() ? pendingFortify : null,
     saveModalOpen: sessionMode !== "online-client" && saveModalOpen,
     selectedSaveSlot,
@@ -1259,6 +1261,29 @@ function returnToLanding(alertTitle = null, alertMsg = null, clearRoomMemory = t
   if (alertTitle && alertMsg) landing.showNetAlert(alertTitle, alertMsg);
 }
 
+function transitionMatchToLobby(lob, isHost) {
+  setInGameAudio(false);
+  clearTransientUI();
+  if (activeSlotIdx !== null) {
+    deleteSlot(activeSlotIdx);
+    activeSlotIdx = null;
+  }
+  closeConfirmModal(false);
+  document.getElementById("reconnect-overlay")?.classList.add("hidden");
+  document.getElementById("handoff-overlay").classList.add("hidden");
+  document.getElementById("conquer-modal").classList.add("hidden");
+  document.getElementById("fortify-modal").classList.add("hidden");
+  document.getElementById("save-slot-modal").classList.add("hidden");
+  document.getElementById("pause-overlay").classList.add("hidden");
+  document.getElementById("victory-modal").classList.add("hidden");
+  state = null;
+  currentLobby = lob;
+  updateDocumentTitle();
+  lobbyUI.show();
+  lobbyUI.render(lob, { isHost, mySeatId: localPlayerId });
+  showToast("Sala lista para la revancha", "ok");
+}
+
 function startOnlineHost(profile, resumeState = null, slotIdx = null) {
   clearTransientUI();
   destroyNetwork();
@@ -1293,6 +1318,9 @@ function startOnlineHost(profile, resumeState = null, slotIdx = null) {
       if (isFirst && filteredState.phase === "setup1" && filteredState.setupStepCount === 0) {
         showInitialDealAnimation(filteredState);
       }
+    },
+    onReturnToLobby: (lob) => {
+      transitionMatchToLobby(lob, true);
     },
     onAimUpdate: (aim) => {
       remoteAimState = aim ? { ...aim, isRemote: true } : null;
@@ -1365,84 +1393,105 @@ const landing = initLanding({
   onCreateOnline: (profile) => {
     startOnlineHost(profile, null, null);
   },
-  onJoinOnline: (rawCode, profile) => {
-    const code = normalizeRoomCode(rawCode);
-    if (!code) return;
-    clearTransientUI();
-    destroyNetwork();
-    sessionMode = "online-client";
-    objectiveVisible = true;
-    lobbyUI.show();
-    document.getElementById("lobby-room-code").textContent = code;
-
-    peerClient = createPeerClient({
-      roomCode: code,
-      profile,
-      token: playerToken,
-      onStatus: (kind, text) => lobbyUI.setStatus(kind, text),
-      onWelcome: (seatId, lob) => {
-        localPlayerId = seatId;
-        currentLobby = lob;
-        rememberActiveRoom(code);
-        if (!state) lobbyUI.render(lob, { isHost: false, mySeatId: seatId });
-      },
-      onLobbyChange: (lob) => {
-        currentLobby = lob;
-        if (!state) lobbyUI.render(lob, { isHost: false, mySeatId: localPlayerId });
-        else renderSidebar();
-      },
-      onGameState: (filteredState, fxEvents, sfx) => {
-        const prevState = state;
-        const isFirst = !state;
-        state = filteredState;
-        syncTransientUIWithState(state, prevState);
-        if (isFirst) objectiveVisible = true;
-        remoteAimState = null;
-        localAimState = null;
-        saveClientBackup(code, localPlayerId, filteredState);
-        playFxEvents(fxEvents, sfx);
-        render();
-        if (isFirst && filteredState.phase === "setup1" && filteredState.setupStepCount === 0) {
-          showInitialDealAnimation(filteredState);
-        }
-      },
-      onAimUpdate: (aim) => {
-        remoteAimState = aim ? { ...aim, isRemote: true } : null;
-        refreshAimOverlay();
-      },
-      onDiceRolling: () => {
-        triggerRemoteDiceRollAnimation();
-      },
-      onClockSync: (clockSnap) => {
-        if (!state || !clockSnap) return;
-        state.clock = clockSnap;
-        renderClockBadge();
-      },
-      onReaction: (payload) => {
-        if (payload) {
-          showReactionBubble(payload);
-          if (payload.playerId !== localPlayerId) playSfx("reaction");
-        }
-      },
-      onReconnecting: (attempt, maxAttempts) => {
-        const ov = document.getElementById("reconnect-overlay");
-        const txt = document.getElementById("reconnect-status-text");
-        if (txt) txt.textContent = `Restableciendo conexión con la sala ${code} (${attempt}/${maxAttempts})...`;
-        ov?.classList.remove("hidden");
-      },
-      onReconnected: () => {
-        document.getElementById("reconnect-overlay")?.classList.add("hidden");
-        showToast("Conexión restablecida", "ok");
-      },
-      onRejected: (msg) => returnToLanding("No se pudo entrar a la sala", msg),
-      onDisconnected: (msg) => returnToLanding(
-        "Desconectado de la sala",
-        `${msg} Se guardó una copia de respaldo local en tu navegador por si necesitás reconectar.`,
-        false
-      )
-    });
-  }
+  onJoinOnline: (rawCode, profile) => joinOnlineRoom(rawCode, profile)
 });
+
+function joinOnlineRoom(rawCode, profile) {
+  const code = normalizeRoomCode(rawCode);
+  if (!code) return;
+  clearTransientUI();
+  destroyNetwork();
+  sessionMode = "online-client";
+  objectiveVisible = true;
+  lobbyUI.show();
+  document.getElementById("lobby-room-code").textContent = code;
+
+  peerClient = createPeerClient({
+    roomCode: code,
+    profile,
+    token: playerToken,
+    onStatus: (kind, text) => lobbyUI.setStatus(kind, text),
+    onWelcome: (seatId, lob) => {
+      localPlayerId = seatId;
+      currentLobby = lob;
+      rememberActiveRoom(code, true);
+      if (!state) lobbyUI.render(lob, { isHost: false, mySeatId: seatId });
+    },
+    onLobbyChange: (lob) => {
+      currentLobby = lob;
+      if (!state) lobbyUI.render(lob, { isHost: false, mySeatId: localPlayerId });
+      else renderSidebar();
+    },
+    onReturnToLobby: (lob) => {
+      transitionMatchToLobby(lob, false);
+    },
+    onGameState: (filteredState, fxEvents, sfx) => {
+      const prevState = state;
+      const isFirst = !state;
+      state = filteredState;
+      syncTransientUIWithState(state, prevState);
+      if (isFirst) objectiveVisible = true;
+      remoteAimState = null;
+      localAimState = null;
+      if (filteredState.winnerId !== null) {
+        // Si terminó la partida y recarga la pestaña después, no forzar reconexión automática
+        rememberActiveRoom(code, false);
+      } else {
+        rememberActiveRoom(code, true);
+      }
+      saveClientBackup(code, localPlayerId, filteredState);
+      playFxEvents(fxEvents, sfx);
+      render();
+      if (isFirst && filteredState.phase === "setup1" && filteredState.setupStepCount === 0) {
+        showInitialDealAnimation(filteredState);
+      }
+    },
+    onAimUpdate: (aim) => {
+      remoteAimState = aim ? { ...aim, isRemote: true } : null;
+      refreshAimOverlay();
+    },
+    onDiceRolling: () => {
+      triggerRemoteDiceRollAnimation();
+    },
+    onClockSync: (clockSnap) => {
+      if (!state || !clockSnap) return;
+      state.clock = clockSnap;
+      renderClockBadge();
+    },
+    onReaction: (payload) => {
+      if (payload) {
+        showReactionBubble(payload);
+        if (payload.playerId !== localPlayerId) playSfx("reaction");
+      }
+    },
+    onReconnecting: (attempt, maxAttempts) => {
+      const ov = document.getElementById("reconnect-overlay");
+      const title = document.getElementById("reconnect-title");
+      const txt = document.getElementById("reconnect-status-text");
+      if (title) title.textContent = "Reconectando...";
+      if (txt) txt.textContent = `Restableciendo conexión con la sala ${code} (${attempt}/${maxAttempts})...`;
+      ov?.classList.remove("hidden");
+    },
+    onReconnected: () => {
+      document.getElementById("reconnect-overlay")?.classList.add("hidden");
+      showToast("Conexión restablecida", "ok");
+    },
+    onReconnectExhausted: (msg) => {
+      const ov = document.getElementById("reconnect-overlay");
+      const title = document.getElementById("reconnect-title");
+      const txt = document.getElementById("reconnect-status-text");
+      if (title) title.textContent = "Conexión en espera";
+      if (txt) txt.textContent = `${msg} Tocá "Reintentar ahora" para volver a tu asiento sin perder la partida.`;
+      ov?.classList.remove("hidden");
+    },
+    onRejected: (msg) => returnToLanding("No se pudo entrar a la sala", msg, true),
+    onDisconnected: (msg) => returnToLanding(
+      "Desconectado de la sala",
+      `${msg} Se guardó una copia de respaldo local en tu navegador por si necesitás reconectar.`,
+      false
+    )
+  });
+}
 
 document.getElementById("handoff-overlay").addEventListener("click", () => {
   if (!state) return;
@@ -1632,7 +1681,53 @@ document.getElementById("btn-save-cancel").addEventListener("click", () => {
   render();
 });
 
+document.getElementById("btn-victory-rematch")?.addEventListener("click", () => {
+  if (!state || state.winnerId === null) return;
+  if (sessionMode === "online-host") {
+    peerHost?.returnToLobby();
+    return;
+  }
+  if (sessionMode === "local") {
+    const configs = state.players.map((pl, idx) => {
+      const cIdx = PLAYER_COLORS.findIndex((c) => c.hex.toLowerCase() === String(pl.color?.hex || "").toLowerCase());
+      return {
+        name: pl.name,
+        colorIdx: cIdx >= 0 ? cIdx : (idx % PLAYER_COLORS.length),
+        emblemId: pl.emblemId
+      };
+    });
+    const prevRules = {
+      winTarget: state.winTarget,
+      useSecret: state.secretObjectives,
+      opts: {
+        online: false,
+        clock: state.clock ? {
+          mode: state.clock.mode,
+          perTurnSec: state.clock.perTurnSec,
+          initialSec: state.clock.initialSec
+        } : null,
+        fortifyMode: state.fortifyMode,
+        continentBonusMode: state.continentBonusMode,
+        showOdds: state.showOdds,
+        fogOfWar: state.fogOfWar
+      }
+    };
+    if (activeSlotIdx !== null) {
+      deleteSlot(activeSlotIdx);
+      activeSlotIdx = null;
+    }
+    clearTransientUI();
+    document.getElementById("victory-modal").classList.add("hidden");
+    objectiveVisible = false;
+    state = createGameState(configs, prevRules.winTarget, prevRules.useSecret, prevRules.opts);
+    render();
+    showInitialDealAnimation(state);
+  }
+});
 document.getElementById("btn-victory-new").addEventListener("click", () => returnToLanding());
+document.getElementById("btn-reconnect-retry")?.addEventListener("click", () => {
+  peerClient?.retryNow();
+});
 document.getElementById("btn-reconnect-cancel")?.addEventListener("click", () => returnToLanding());
 
 // Botón Pantalla Completa (con soporte Safari WebKit y ocultamiento automático en iPhone donde iOS lo deshabilita)
@@ -1679,6 +1774,12 @@ window.addEventListener("keydown", (e) => {
     if (isConfirmModalOpen()) {
       e.preventDefault();
       closeConfirmModal(false);
+      return;
+    }
+    const qrModal = document.getElementById("qr-modal");
+    if (qrModal && !qrModal.classList.contains("hidden")) {
+      e.preventDefault();
+      qrModal.classList.add("hidden");
       return;
     }
     const netAlert = document.getElementById("online-soon-modal");
@@ -1808,10 +1909,17 @@ window.addEventListener("beforeunload", (e) => {
 
 landing.show();
 
-// Detectar enlace de invitación ?room=CODIGO o sala recordada tras recarga
+// Detectar enlace de invitación ?room=CODIGO o retomar automáticamente si iOS/Android recargó la pestaña al volver de WhatsApp
 const urlInvite = normalizeRoomCode(new URLSearchParams(window.location.search).get("room") || "");
+const savedSession = getRememberedSession();
 if (urlInvite) {
-  landing.prefillInviteCode(urlInvite);
+  if (savedSession?.autoRejoin && normalizeRoomCode(savedSession.code) === urlInvite) {
+    joinOnlineRoom(urlInvite, loadProfile());
+  } else {
+    landing.prefillInviteCode(urlInvite);
+  }
+} else if (savedSession?.autoRejoin && normalizeRoomCode(savedSession.code)) {
+  joinOnlineRoom(normalizeRoomCode(savedSession.code), loadProfile());
 } else {
   const remembered = normalizeRoomCode(getRememberedRoom());
   if (remembered) {

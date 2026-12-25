@@ -186,22 +186,46 @@ export function loadClientBackup() {
   }
 }
 
-export function rememberActiveRoom(roomCode) {
+const SESSION_TTL_MS = 3 * 60 * 60 * 1000; // 3 horas
+
+export function rememberActiveRoom(roomCode, autoRejoin = true) {
   try {
-    if (roomCode) sessionStorage.setItem(LAST_ROOM_KEY, roomCode);
+    if (!roomCode) return;
+    const payload = JSON.stringify({
+      code: roomCode,
+      autoRejoin: Boolean(autoRejoin),
+      savedAt: Date.now()
+    });
+    localStorage.setItem(LAST_ROOM_KEY, payload);
+    sessionStorage.setItem(LAST_ROOM_KEY, roomCode);
   } catch (_) {}
 }
 
-export function getRememberedRoom() {
+export function getRememberedSession() {
   try {
-    return sessionStorage.getItem(LAST_ROOM_KEY) || "";
+    const raw = localStorage.getItem(LAST_ROOM_KEY);
+    if (raw && raw.startsWith("{")) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.code && Date.now() - (parsed.savedAt || 0) < SESSION_TTL_MS) {
+        return { code: String(parsed.code), autoRejoin: Boolean(parsed.autoRejoin) };
+      }
+      localStorage.removeItem(LAST_ROOM_KEY);
+      return null;
+    }
+    const legacy = sessionStorage.getItem(LAST_ROOM_KEY) || raw || "";
+    return legacy ? { code: legacy, autoRejoin: false } : null;
   } catch (_) {
-    return "";
+    return null;
   }
+}
+
+export function getRememberedRoom() {
+  return getRememberedSession()?.code || "";
 }
 
 export function clearRememberedRoom() {
   try {
+    localStorage.removeItem(LAST_ROOM_KEY);
     sessionStorage.removeItem(LAST_ROOM_KEY);
   } catch (_) {}
 }

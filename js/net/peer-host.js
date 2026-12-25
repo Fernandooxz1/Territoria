@@ -31,6 +31,7 @@ export function createPeerHost({
   resumeState = null,
   onLobbyChange,
   onGameState,
+  onReturnToLobby,
   onAimUpdate,
   onDiceRolling,
   onReaction,
@@ -49,7 +50,16 @@ export function createPeerHost({
   let pendingResume = resumeState ? ensureStateCompatibility(JSON.parse(JSON.stringify(resumeState))) : null;
   const conns = new Map(); // peerId -> { conn, seatId, lastSeenAt }
   const lastSeqBySeat = new Map(); // seatId -> { cid, seq }
+  const lobbyPruneTimers = new Map(); // seatId -> timeoutId (gracia móvil en Lobby)
   let heartbeatId = null;
+
+  function clearSeatPruneTimer(seatId) {
+    const tid = lobbyPruneTimers.get(seatId);
+    if (tid) {
+      clearTimeout(tid);
+      lobbyPruneTimers.delete(seatId);
+    }
+  }
 
   function isConnReady(c) {
     if (!c || !c.open) return false;
@@ -325,6 +335,7 @@ export function createPeerHost({
   }
 
   function attachSeat(conn, seat, msgToken) {
+    clearSeatPruneTimer(seat.seatId);
     // Si había una conexión previa colgada (half-open) en ese asiento, limpiarla antes de reasignar
     if (seat.peerId && seat.peerId !== conn.peer && conns.has(seat.peerId)) {
       const stale = conns.get(seat.peerId);
@@ -349,15 +360,28 @@ export function createPeerHost({
         seat.connected = false;
         seat.claimable = true;
         seat.peerId = null;
-      } else {
-        lobby.seats = lobby.seats.filter((s) => s.seatId !== entry.seatId);
+      } else if (seat) {
+        // Gracia de 60s por si el invitado fue a WhatsApp desde el celular antes de empezar
+        seat.connected = false;
+        seat.peerId = null;
+        clearSeatPruneTimer(seat.seatId);
+        const tid = setTimeout(() => {
+          lobbyPruneTimers.delete(seat.seatId);
+          if (destroyed || lobby.status !== "lobby" || lobby.resuming) return;
+          const cur = lobby.seats.find((s) => s.seatId === seat.seatId);
+          if (cur && !cur.connected && !cur.isHost) {
+            lobby.seats = lobby.seats.filter((s) => s.seatId !== seat.seatId);
+            broadcastLobby();
+          }
+        }, 60000);
+        lobbyPruneTimers.set(seat.seatId, tid);
       }
       broadcastLobby();
     } else if (seat) {
       seat.connected = false;
       seat.peerId = null;
       if (fullState) {
-        addLog(fullState, `⚠ ${seat.name} se desconectó. Esperando reconexión...`);
+        addLog(fullState, `⚠ ${seat.name} cambió de app o perdió señal. Esperando reconexión...`);
         broadcastGameState([], null);
       }
       broadcastLobby();
@@ -371,6 +395,10 @@ export function createPeerHost({
       existingEntry.lastSeenAt = Date.now();
     }
     if (msg.type === "PONG") return;
+    if (msg.type === "CLIENT_PING") {
+      safeSend(conn, { type: "PONG", t: msg.t });
+      return;
+    }
 
     if (msg.type === "HELLO") {
       const cleanName = String(msg.name || "").trim().toLowerCase();
@@ -543,16 +571,33 @@ export function createPeerHost({
 
   openPeer();
 
-  // Heartbeat cada 5s para detectar desconexiones silenciosas (PC apagada o caída brusca de red)
+  function reviveSignalingIfDisconnected() {
+    if (destroyed || !peer || peer.destroyed) return;
+    if (peer.disconnected) {
+      try { peer.reconnect(); } catch (_) {}
+    }
+  }
+
+  function onHostVisibilityChange() {
+    if (typeof document !== "undefined" && document.visibilityState === "visible") {
+      reviveSignalingIfDisconnected();
+    }
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onHostVisibilityChange);
+  }
+
+  // Heartbeat cada 5s (con ventana de 45s para tolerar cambios breves a WhatsApp en celulares sin cortar el asiento)
   heartbeatId = setInterval(() => {
     if (destroyed) return;
+    reviveSignalingIfDisconnected();
     const now = Date.now();
     for (const entry of Array.from(conns.values())) {
-      if (now - entry.lastSeenAt > 16000) {
+      if (now - entry.lastSeenAt > 45000) {
         try { entry.conn.close(); } catch (_) {}
         handleConnClose(entry.conn);
       } else if (entry.conn.open) {
-        try { entry.conn.send({ type: "PING", t: now }); } catch (_) {}
+        safeSend(entry.conn, { type: "PING", t: now });
       }
     }
   }, 5000);
@@ -614,6 +659,7 @@ export function createPeerHost({
         const s = lobby.seats.find((x) => x.seatId === seatId);
         if (s) { s.connected = false; s.claimable = true; s.peerId = null; }
       } else {
+        clearSeatPruneTimer(seatId);
         lobby.seats = lobby.seats.filter((s) => s.seatId !== seatId);
       }
       broadcastLobby();
@@ -638,6 +684,13 @@ export function createPeerHost({
       if (lobby.status !== "lobby") return false;
       const connectedCount = lobby.seats.filter((s) => s.connected).length;
       if (connectedCount < 2) return false;
+      if (!lobby.resuming) {
+        // Limpiar asientos temporales desconectados antes de iniciar partida nueva
+        for (const s of lobby.seats) {
+          if (!s.connected && !s.isHost) clearSeatPruneTimer(s.seatId);
+        }
+        lobby.seats = lobby.seats.filter((s) => s.connected || s.isHost);
+      }
       lobby.status = "playing";
       if (pendingResume) {
         fullState = pendingResume;
@@ -689,8 +742,32 @@ export function createPeerHost({
         safeSend(conn, { type: "CLOCK_SYNC", clock: clockSnap });
       }
     },
+    returnToLobby() {
+      if (destroyed) return false;
+      fullState = null;
+      pendingResume = null;
+      lastSeqBySeat.clear();
+      lobby.status = "lobby";
+      lobby.resuming = false;
+      for (const s of lobby.seats) {
+        clearSeatPruneTimer(s.seatId);
+      }
+      lobby.seats = lobby.seats.filter((s) => s.isHost || s.connected);
+      const snap = publicLobbySnapshot();
+      onReturnToLobby?.(snap);
+      onLobbyChange?.(snap);
+      for (const { conn } of conns.values()) {
+        safeSend(conn, { type: "RETURN_TO_LOBBY", lobby: snap });
+      }
+      return true;
+    },
     destroy() {
       destroyed = true;
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onHostVisibilityChange);
+      }
+      for (const tid of lobbyPruneTimers.values()) clearTimeout(tid);
+      lobbyPruneTimers.clear();
       if (heartbeatId) { clearInterval(heartbeatId); heartbeatId = null; }
       for (const { conn } of conns.values()) {
         try { conn.close(); } catch (_) {}
