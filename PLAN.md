@@ -255,3 +255,17 @@ Toda regla nueva pasa por `applyGameAction` en el Host autoritativo, y todo dato
 - **Ergonomía y acabado visual:**
   - Clic derecho en *Inicio/Incorporar* para quitar tropas colocadas en el turno (`Shift + clic derecho` quita hasta 5) o deshacer Fuerte del turno; clic derecho en *Atacar/Reagrupar* para cancelar/deseleccionar.
   - Atajos `Esc`, `Espacio`, `Enter` y `+`/`-`/`0`; reemplazo total de `window.confirm` por `#confirm-modal` en pergamino + pila de toasts; marco `#map-canvas-frame` ajustado exactamente a `1200:700`; botón de pantalla completa (`⛶`); título `⚔ Tu turno · Territoria` en Online y favicon SVG propio.
+
+---
+
+## Etapa 4 · Reglas tácticas (vanilla, no configurables)
+
+- **Fuerte** (-3 tropas, máx. 2, 1 por turno): al defender tira **1 dado extra** y conserva los mejores. Sin tropa gratis. Se destruye al conquistar el país. No puede coexistir con un Puerto.
+- **3 Cañones → Asedio**: un país propio (elegido al canjear) es *Cañonero* ese turno: ataca con **+1 dado** y **anula el Fuerte** del defensor.
+- **3 Barcos → Puerto**: un país propio **con costa** (no Aral/Mongolia/Gobi) pasa a Puerto: **+1 tropa al empezar cada turno tuyo**, máx. **2 Puertos**. Se destruye al conquistarlo. Sin defensa extra.
+- **3 Globos → Puente aéreo**: en Reagrupar, **1 traslado de hasta 5 tropas** entre dos países propios cualquiera. Ese turno también se pueden reforzar países cercados.
+- **3 distintas → Suministro**: **+2 tropas** extra sobre el valor del canje.
+- **Pinza**: si el defensor tiene **2+ países tuyos con 2 o más tropas** a su lado, todos tus ataques contra él suman **+1 al dado más alto** (tope 6). No hace falta atacar con los dos.
+- **Cerco**: un país sin ningún vecino propio (terrestre o marítimo) tiene **-1 al dado más alto** (atacando y defendiendo) y **no recibe refuerzos** en Incorporar (ni bono +2), salvo que ese turno hayas canjeado Globos. Si *todos* tus países están cercados, la restricción se levanta. El cerco arranca recién al terminar la preparación inicial.
+- Marcadores en el mapa: ancla (Puerto), cañón (Cañonero del turno), anillo punteado (cercado). Las probabilidades de combate incluyen todos los modificadores (js/engine/odds.js, exactas).
+- Pruebas del motor: abrir 	ests/tactics.html con el servidor local (debe decir ALL OK).

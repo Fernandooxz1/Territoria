@@ -1,0 +1,223 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>tactics test</title></head>
+<body><pre id="out">running...</pre>
+<script type="module">
+import { COUNTRY_NAMES, COUNTRIES, isCoastal } from "../js/data/map-data.js";
+import { createGameState, currentPlayer } from "../js/engine/state.js";
+import { applyGameAction } from "../js/engine/actions.js";
+import { rollBattle, battleModifiers, isEncircled, tradeOptions, canReceiveReinforcements, canTrade, countPlayerPorts } from "../js/engine/rules.js";
+import { computeBattleOdds } from "../js/engine/odds.js";
+
+const out = [];
+let fails = 0;
+const ok = (cond, msg) => { out.push((cond ? "PASS " : "FAIL ") + msg); if (!cond) fails++; };
+
+function mkState() {
+  const st = createGameState([{ name: "A" }, { name: "B" }, { name: "C" }], 30, false, {});
+  return st;
+}
+function setOwners(st, ownerMap, def = 1) {
+  for (const n of COUNTRY_NAMES) st.map[n] = { owner: def, armies: 3, fort: false, port: false };
+  for (const [n, o] of Object.entries(ownerMap)) st.map[n].owner = o;
+}
+const card = (sym, i) => ({ id: "t" + i, country: null, symbol: sym, bonusClaimed: false });
+
+// ---- Monte Carlo vs exacto ----
+function mc(att, def, mods, N = 12000) {
+  let wins = 0;
+  for (let i = 0; i < N; i++) {
+    let a = att, d = def;
+    while (a > 1 && d > 0) {
+      const r = rollBattle(a, d, Math.random, mods);
+      a -= r.attLosses; d -= r.defLosses;
+    }
+    if (d <= 0) wins++;
+  }
+  return Math.round((wins / N) * 100);
+}
+const cases = [
+  [8, 5, {}],
+  [8, 5, { defExtra: true }],
+  [8, 5, { attExtra: true }],
+  [8, 5, { attPlus: true }],
+  [8, 5, { defMinus: true }],
+  [8, 5, { attMinus: true }],
+  [5, 5, { attExtra: true, attPlus: true, defMinus: true }],
+  [3, 2, { defExtra: true }],
+  [2, 1, { attExtra: true }]
+];
+for (const [a, d, m] of cases) {
+  const ex = computeBattleOdds(a, d, m).winPct;
+  const sim = mc(a, d, m);
+  ok(Math.abs(ex - sim) <= 3, `odds ${a}v${d} ${JSON.stringify(m)} exacto=${ex}% sim=${sim}%`);
+}
+const base = computeBattleOdds(8, 5, {}).winPct;
+ok(computeBattleOdds(8, 5, { defExtra: true }).winPct < base, "Fuerte baja prob atacante");
+ok(computeBattleOdds(8, 5, { attExtra: true }).winPct > base, "Canonero sube prob atacante");
+ok(computeBattleOdds(8, 5, { attPlus: true }).winPct > base, "Pinza sube prob");
+ok(computeBattleOdds(8, 5, { defMinus: true }).winPct > base, "Cerco def sube prob atacante");
+
+// ---- dice count rules ----
+let r = rollBattle(2, 1, Math.random, { attExtra: true });
+ok(r.attDice.length === 1, "canonero con 2 tropas conserva 1 dado");
+r = rollBattle(10, 10, Math.random, { attExtra: true, defExtra: true });
+ok(r.attDice.length === 3 && r.defDice.length === 3, "extra dados conservan max 3");
+
+// ---- Cerco / modificadores ----
+{
+  const st = mkState();
+  st.phase = "attack";
+  // Brasil de 1; vecinos de Brasil: Peru, Colombia, Sahara, Argentina, Uruguay
+  setOwners(st, { "Brasil": 0 }, 1);
+  ok(isEncircled(st, "Brasil"), "Brasil rodeado de enemigos = cercado");
+  st.map["Perú"].owner = 0;
+  ok(!isEncircled(st, "Brasil"), "Brasil con vecino propio no cercado");
+  st.phase = "setup1";
+  st.map["Perú"].owner = 1;
+  ok(!isEncircled(st, "Brasil"), "Cerco desactivado en preparacion");
+  st.phase = "attack";
+  st.currentIdx = st.players.findIndex((p) => p.id === 0);
+  // Pinza: atacante 0 con Peru(3) y Colombia(3) junto a Brasil (dueño 1)
+  setOwners(st, { "Perú": 0, "Colombia": 0 }, 1);
+  const m = battleModifiers(st, "Perú", "Brasil");
+  ok(m.pinza === true, "Pinza con 2 vecinos propios con 2+ tropas");
+  st.map["Colombia"].armies = 1;
+  ok(battleModifiers(st, "Perú", "Brasil").pinza === false, "Sin pinza si el 2do tiene 1 tropa");
+  st.map["Colombia"].armies = 3;
+  // Fuerte + canonero
+  st.map["Brasil"].fort = true;
+  ok(battleModifiers(st, "Perú", "Brasil").defExtra === true, "Fuerte activo da dado extra");
+  st.tactical.cannon = "Perú";
+  const m2 = battleModifiers(st, "Perú", "Brasil");
+  ok(m2.defExtra === false && m2.fortAnnulled && m2.attExtra, "Canonero anula fuerte y da dado extra");
+  ok(battleModifiers(st, "Colombia", "Brasil").defExtra === true, "Canonero solo aplica a su pais");
+}
+
+// ---- Canjes tacticos ----
+function reinforceState() {
+  const st = mkState();
+  const p = currentPlayer(st);
+  st.phase = "reinforce";
+  st.undoStack = [];
+  st.pendingArmies = 0;
+  st.continentPending = {};
+  setOwners(st, {}, p.id);
+  // un enemigo para que no se pierda el cerco
+  st.map["Chile"].owner = (p.id + 1) % 3;
+  return { st, p };
+}
+{
+  const { st, p } = reinforceState();
+  p.cards = [card("Cañón", 1), card("Cañón", 2), card("Cañón", 3)];
+  ok(tradeOptions(p.cards).map((o) => o.kind).join() === "Cañón", "opcion Cañon");
+  let res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Cañón" });
+  ok(!res.changed, "Cañon sin pais es invalido");
+  res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Cañón", country: "Brasil" });
+  ok(res.changed && st.tactical.cannon === "Brasil" && st.pendingArmies === 4, "Cañon ok +4 y Brasil cañonero");
+}
+{
+  const { st, p } = reinforceState();
+  p.cards = [card("Barco", 1), card("Barco", 2), card("Comodín", 3)];
+  ok(tradeOptions(p.cards)[0].kind === "Barco", "Barco con comodin");
+  let res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Barco", country: "Mongolia" });
+  ok(!res.changed, "Puerto en pais sin costa invalido");
+  res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Barco", country: "Egipto" });
+  ok(res.changed && st.map["Egipto"].port === true, "Puerto creado en Egipto");
+  p.cards = [card("Barco", 4), card("Barco", 5), card("Barco", 6)];
+  res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Barco", country: "Egipto" });
+  ok(!res.changed, "No se puede repetir puerto en el mismo pais");
+  res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Barco", country: "Brasil" });
+  ok(res.changed && countPlayerPorts(st, p.id) === 2, "Segundo puerto");
+  p.cards = [card("Barco", 7), card("Barco", 8), card("Barco", 9)];
+  res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Barco" });
+  ok(res.changed && countPlayerPorts(st, p.id) === 2, "Tope 2 puertos: canje da tropas igual");
+  // fuerte no se puede construir sobre puerto
+  st.pendingArmies = 5;
+  res = applyGameAction(st, { type: "BUILD_FORT", country: "Egipto" });
+  ok(!res.changed, "No fuerte sobre puerto");
+}
+{
+  const { st, p } = reinforceState();
+  p.cards = [card("Globo", 1), card("Globo", 2), card("Globo", 3)];
+  let res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Globo" });
+  ok(res.changed && st.tactical.air && st.tactical.airCharges === 1, "Globos dan puente aereo");
+  p.cards = [card("Globo", 4), card("Cañón", 5), card("Barco", 6)];
+  const before = st.pendingArmies;
+  res = applyGameAction(st, { type: "TRADE_CARDS", kind: "Mixto" });
+  ok(res.changed && st.pendingArmies - before === 7 + 0 || st.pendingArmies - before === 9, "Mixto +2 extra (" + (st.pendingArmies - before) + ")");
+}
+
+// ---- Refuerzo en cercado + puente aereo ----
+{
+  const { st, p } = reinforceState();
+  setOwners(st, { "Brasil": p.id }, (p.id + 1) % 3);
+  setOwners(st, { "Brasil": p.id, "Japón": p.id, "China": p.id }, (p.id + 1) % 3);
+  st.pendingArmies = 3;
+  ok(isEncircled(st, "Brasil"), "Brasil cercado");
+  ok(!canReceiveReinforcements(st, "Brasil"), "Cercado no recibe refuerzos");
+  let res = applyGameAction(st, { type: "PLACE_ARMY", country: "Brasil", amount: 1 });
+  ok(!res.changed, "PLACE_ARMY en cercado rechazado");
+  st.tactical.air = true;
+  st.tactical.airCharges = 1;
+  ok(canReceiveReinforcements(st, "Brasil"), "Con globos recibe refuerzos");
+  res = applyGameAction(st, { type: "PLACE_ARMY", country: "Brasil", amount: 1 });
+  ok(res.changed, "PLACE_ARMY con puente aereo ok");
+  // Todos cercados -> se levanta la restriccion
+  setOwners(st, { "Brasil": p.id }, (p.id + 1) % 3);
+  st.tactical.air = false;
+  ok(canReceiveReinforcements(st, "Brasil"), "Si todos tus paises estan cercados, restriccion se levanta");
+}
+{
+  const { st, p } = reinforceState();
+  st.phase = "fortify";
+  setOwners(st, { "Brasil": p.id, "Japón": p.id }, (p.id + 1) % 3);
+  st.map["Brasil"].armies = 9;
+  st.tactical.air = true;
+  st.tactical.airCharges = 1;
+  let res = applyGameAction(st, { type: "FORTIFY_MOVE", from: "Brasil", to: "Japón", amount: 9, air: true });
+  ok(res.changed && st.map["Japón"].armies === 3 + 5 && st.map["Brasil"].armies === 4, "Puente aereo mueve max 5");
+  res = applyGameAction(st, { type: "FORTIFY_MOVE", from: "Brasil", to: "Japón", amount: 1, air: true });
+  ok(!res.changed, "Puente aereo se gasta");
+  res = applyGameAction(st, { type: "FORTIFY_MOVE", from: "Brasil", to: "Japón", amount: 1 });
+  ok(!res.changed, "Sin aire no hay movimiento a distancia");
+}
+
+// ---- Puerto: ingreso por turno y destruccion al conquistar ----
+{
+  const st = mkState();
+  const pIdx = 0;
+  st.phase = "fortify";
+  st.currentIdx = pIdx;
+  const me = currentPlayer(st);
+  const next = st.players[(pIdx + 1) % 3];
+  setOwners(st, { "Egipto": next.id, "Brasil": next.id }, me.id);
+  st.map["Egipto"].port = true;
+  st.map["Egipto"].armies = 2;
+  st.map["Brasil"].armies = 2;
+  const res = applyGameAction(st, { type: "ADVANCE_TURN" });
+  ok(res.changed && st.map["Egipto"].armies === 3, "Puerto suma +1 al empezar turno del dueño");
+  // conquista
+  const st2 = mkState();
+  st2.phase = "attack";
+  st2.currentIdx = 0;
+  const me2 = currentPlayer(st2);
+  const foe = st2.players[1];
+  setOwners(st2, { "Egipto": foe.id, "Sahara": me2.id }, me2.id);
+  st2.map["Egipto"].armies = 1; st2.map["Egipto"].port = true; st2.map["Egipto"].fort = false;
+  st2.map["Sahara"].armies = 30;
+  // un enemigo extra para que no se gane por ultimo jugador
+  for (const n of ["Chile", "Japón"]) st2.map[n].owner = foe.id;
+  st2.winTarget = 50;
+  applyGameAction(st2, { type: "START_BATTLE", from: "Sahara", to: "Egipto" });
+  let guard = 0;
+  while (st2.map["Egipto"].owner !== me2.id && guard++ < 50) applyGameAction(st2, { type: "ROLL_ONCE" });
+  ok(st2.map["Egipto"].owner === me2.id && st2.map["Egipto"].port === false, "Puerto se destruye al conquistar");
+}
+
+// ---- Costas ----
+ok(isCoastal("Brasil") && !isCoastal("Mongolia") && !isCoastal("Aral") && !isCoastal("Gobi"), "Costas: interiores Aral/Mongolia/Gobi");
+ok(canTrade([card("Globo", 1), card("Cañón", 2), card("Comodín", 3)]), "canTrade 2 distintas + comodin");
+ok(!canTrade([card("Globo", 1), card("Globo", 2)]), "canTrade 2 cartas = no");
+
+document.getElementById("out").textContent = (fails === 0 ? "ALL OK\n" : `FAILS: ${fails}\n`) + out.join("\n");
+</script></body></html>

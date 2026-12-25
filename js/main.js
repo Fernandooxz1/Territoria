@@ -1,4 +1,4 @@
-import { CONTINENTS, COUNTRIES, COUNTRY_NAMES, BORDER_PAIRS } from "./data/map-data.js";
+import { CONTINENTS, COUNTRIES, COUNTRY_NAMES, BORDER_PAIRS, isCoastal } from "./data/map-data.js";
 import { MASTER_DECK, cardSymbol } from "./data/cards.js";
 import { EMBLEMS, emblemSvgHtml } from "./data/emblems.js";
 import {
@@ -10,14 +10,20 @@ import {
   objectiveText
 } from "./data/objectives.js";
 import {
+  AIRLIFT_MAX_TROOPS,
+  MAX_PORTS_PER_PLAYER,
+  battleModifiers,
+  canReceiveReinforcements,
   canTrade,
   checkWin,
+  countPlayerPorts,
   findTradeTrio,
   ownedCountries,
   reinforcementsFor,
   rollBattle,
   rollDie,
   totalArmies,
+  tradeOptions,
   tradeValueForCount
 } from "./engine/rules.js";
 import { applyGameAction } from "./engine/actions.js";
@@ -108,6 +114,8 @@ let isRollingDice = false;
 let lastDiceRollAt = 0;
 let pendingFortify = null;
 let fortBuildMode = false;
+let tacticalPick = null; // { kind: "Cañón" | "Barco" } mientras se elige el país del canje táctico
+let airMode = false;
 let saveModalOpen = false;
 let selectedSaveSlot = 0;
 let rollTimerId = null;
@@ -181,6 +189,10 @@ function syncTransientUIWithState(nextState, prevState = null) {
   // Limpiar modo Fuerte al cambiar de fase o de jugador activo
   if (nextState.phase !== "reinforce" || !myTurnNow || turnChanged) {
     fortBuildMode = false;
+    tacticalPick = null;
+  }
+  if (nextState.phase !== "fortify" || !myTurnNow || turnChanged || !(nextState.tactical?.airCharges > 0)) {
+    airMode = false;
   }
   if (nextState.winnerId !== null) {
     saveModalOpen = false;
@@ -192,6 +204,8 @@ function clearTransientUI() {
   if (clockLoopId) { clearInterval(clockLoopId); clockLoopId = null; }
   pendingFortify = null;
   fortBuildMode = false;
+  tacticalPick = null;
+  airMode = false;
   saveModalOpen = false;
   remoteAimState = null;
   localAimState = null;
@@ -515,6 +529,12 @@ function renderSidebar() {
   const hintEl = document.getElementById("hint-line");
   const actionsEl = document.getElementById("phase-actions");
   actionsEl.innerHTML = "";
+  const tacParts = [];
+  if (state.tactical?.cannon) tacParts.push(`💣 Cañonero: ${state.tactical.cannon}`);
+  if (state.tactical?.air) {
+    tacParts.push((state.tactical.airCharges || 0) > 0 ? `🎈 Puente aéreo (${state.tactical.airCharges})` : "🎈 Puente aéreo usado");
+  }
+  const tacticalHint = tacParts.join(" · ");
 
   if (!myTurn) {
     statusEl.innerHTML = `Turno de <strong>${escapeHtml(activeP.name)}</strong>`;
@@ -524,13 +544,18 @@ function renderSidebar() {
     if (state.phase === "setup1" || state.phase === "setup2" || state.phase === "reinforce") {
       const remTotal = totalPendingArmies(state);
       const contEntries = Object.entries(state.continentPending || {}).filter(([, v]) => v > 0);
-      if (mustTrade) {
+      if (state.phase === "reinforce" && tacticalPick) {
+        fortBuildMode = false;
+        statusEl.innerHTML = tacticalPick.kind === "Cañón"
+          ? `Elegí un país tuyo para <strong>💣 Cañonero</strong>`
+          : `Elegí un país con costa para <strong>⚓ Puerto</strong>`;
+      } else if (mustTrade) {
         fortBuildMode = false;
         statusEl.innerHTML = `<strong style="color:var(--wax)">Canje obligatorio (5 cartas)</strong>`;
-        hintEl.textContent = "";
+        hintEl.textContent = tacticalHint;
       } else if (state.phase === "reinforce" && fortBuildMode) {
         statusEl.innerHTML = `Elegí un país propio para <strong>🏰 Fuerte (-${FORT_COST})</strong>`;
-        hintEl.textContent = "";
+        hintEl.textContent = tacticalHint;
       } else {
         let extraPills = "";
         if (contEntries.length > 0) {
@@ -542,7 +567,7 @@ function renderSidebar() {
           extraPills = `<div class="cont-pending-pills">${pills.join("")}</div>`;
         }
         statusEl.innerHTML = `Ejércitos por colocar: <strong style="color:var(--wax);font-size:1.12rem;">${remTotal}</strong>${extraPills}`;
-        hintEl.textContent = "";
+        hintEl.textContent = tacticalHint;
       }
 
       if (state.phase === "reinforce") {
@@ -590,7 +615,7 @@ function renderSidebar() {
         : state.selectedCountry
           ? `${state.selectedCountry} (${state.map[state.selectedCountry].armies}) → elegí destino`
           : "Elegí país atacante";
-      hintEl.textContent = "";
+      hintEl.textContent = tacticalHint;
 
       // Ocultar el botón de cerrar fase mientras hay un combate abierto para evitar toques accidentales
       if (!state.battle) {
@@ -606,10 +631,29 @@ function renderSidebar() {
         actionsEl.appendChild(btnEndAttack);
       }
     } else if (state.phase === "fortify") {
-      statusEl.textContent = state.selectedCountry
-        ? `${state.selectedCountry} (${state.map[state.selectedCountry].armies}) → elegí vecino`
-        : "Reagrupar tropas";
-      hintEl.textContent = "";
+      statusEl.textContent = airMode
+        ? (state.selectedCountry
+          ? `${state.selectedCountry} → elegí destino aéreo (hasta ${AIRLIFT_MAX_TROOPS})`
+          : "Puente aéreo: elegí origen")
+        : state.selectedCountry
+          ? `${state.selectedCountry} (${state.map[state.selectedCountry].armies}) → elegí vecino`
+          : "Reagrupar tropas";
+      hintEl.textContent = tacticalHint;
+
+      if ((state.tactical?.airCharges || 0) > 0) {
+        const btnAir = document.createElement("button");
+        btnAir.type = "button";
+        btnAir.className = airMode ? "btn-brass btn-fort-active" : "btn-brass";
+        btnAir.textContent = airMode ? "Cancelar aéreo" : `🎈 Puente aéreo (${AIRLIFT_MAX_TROOPS})`;
+        btnAir.title = "Mové hasta 5 tropas a cualquier país tuyo, sin importar la distancia";
+        btnAir.addEventListener("click", () => {
+          airMode = !airMode;
+          render();
+        });
+        actionsEl.appendChild(btnAir);
+      } else {
+        airMode = false;
+      }
 
       const btnEndTurn = document.createElement("button");
       btnEndTurn.className = "btn-olive";
@@ -670,11 +714,18 @@ function renderSidebar() {
     const lastRoll = isActiveBattle ? state.battle.lastRoll : state.lastRollSummary;
     const attNode = state.map[from];
     const defNode = state.map[to];
-    document.getElementById("battle-att-name").textContent = from;
-    const defHasFort = Boolean(defNode.fort || (!isActiveBattle && lastRoll?.defFort));
-    document.getElementById("battle-def-name").innerHTML = defHasFort
-      ? `${escapeHtml(to)}<span class="fort-battle-tag" title="Fuerte: +1 al dado más alto">🏰 +1</span>`
-      : escapeHtml(to);
+    const liveMods = isActiveBattle ? battleModifiers(state, from, to) : (lastRoll?.mods || {});
+    const modTag = (txt, title) => `<span class="fort-battle-tag" title="${title}">${txt}</span>`;
+    const attTags = [];
+    if (liveMods.cannon) attTags.push(modTag("💣 +1 dado", "Cañonero: tira un dado extra y anula el Fuerte"));
+    if (liveMods.pinza) attTags.push(modTag("🤝 +1", "Pinza: +1 al dado más alto"));
+    if (liveMods.attEncircled) attTags.push(modTag("⛓ -1", "Cercado: -1 al dado más alto"));
+    const defTags = [];
+    if (liveMods.fortActive) defTags.push(modTag("🏰 +1 dado", "Fuerte: dado extra de defensa"));
+    if (liveMods.fortAnnulled) defTags.push(modTag("🏰 anulado", "El Cañonero anula el Fuerte"));
+    if (liveMods.defEncircled) defTags.push(modTag("⛓ -1", "Cercado: -1 al dado más alto"));
+    document.getElementById("battle-att-name").innerHTML = escapeHtml(from) + attTags.join("");
+    document.getElementById("battle-def-name").innerHTML = escapeHtml(to) + defTags.join("");
     document.getElementById("battle-att-armies").textContent = `${attNode.armies} ejérc.`;
     document.getElementById("battle-def-armies").textContent = `${defNode.armies} ejérc.`;
 
@@ -722,7 +773,7 @@ function renderSidebar() {
     const oddsEl = document.getElementById("battle-odds");
     if (oddsEl) {
       if (isActiveBattle && state.showOdds !== false && attNode.armies >= 2 && defNode.armies >= 1) {
-        const odds = computeBattleOdds(attNode.armies, defNode.armies, { defBonus: defNode.fort ? 1 : 0 });
+        const odds = computeBattleOdds(attNode.armies, defNode.armies, battleModifiers(state, from, to));
         const tone = odds.winPct >= 65 ? "good" : odds.winPct <= 35 ? "bad" : "mid";
         oddsEl.innerHTML = `<span class="odds-pct ${tone}">Conquista: ${odds.winPct}%</span> <span class="odds-exp">· Tirada: Atq -${odds.expAttLoss} / Def -${odds.expDefLoss}</span>`;
         oddsEl.classList.remove("hidden");
@@ -785,8 +836,52 @@ function renderSidebar() {
   }
   const nextVal = tradeValueForCount(privateP ? privateP.tradesDone : 0);
   document.getElementById("trade-info").textContent = `Próx. canje: +${nextVal}`;
-  const canTradeNow = Boolean(myTurn && state.phase === "reinforce" && canTrade(myCards));
-  document.getElementById("btn-trade").disabled = !canTradeNow;
+  const tOpts = (myTurn && state.phase === "reinforce") ? tradeOptions(myCards) : [];
+  const canTradeNow = tOpts.length > 0;
+  const tradeBox = document.getElementById("trade-options");
+  tradeBox.innerHTML = "";
+  const TRADE_LABELS = {
+    "Cañón": ["💣 Asedio", "3 Cañones: un país tuyo ataca con +1 dado y anula Fuertes este turno"],
+    "Barco": ["⚓ Puerto", "3 Barcos: un país con costa pasa a Puerto (+1 tropa por turno, máx. 2)"],
+    "Globo": ["🎈 Aéreo", "3 Globos: mové hasta 5 tropas a cualquier país tuyo y reforzá países cercados"],
+    "Mixto": ["🎴 +2", "3 distintas: +2 tropas extra"]
+  };
+  if (tacticalPick) {
+    const btnCancelPick = document.createElement("button");
+    btnCancelPick.type = "button";
+    btnCancelPick.textContent = "Cancelar";
+    btnCancelPick.addEventListener("click", () => { tacticalPick = null; render(); });
+    tradeBox.appendChild(btnCancelPick);
+  } else if (tOpts.length === 0) {
+    const btnNone = document.createElement("button");
+    btnNone.type = "button";
+    btnNone.className = "btn-navy";
+    btnNone.textContent = "Canjear";
+    btnNone.disabled = true;
+    tradeBox.appendChild(btnNone);
+  } else {
+    for (const o of tOpts) {
+      const [label, tip] = TRADE_LABELS[o.kind] || [o.kind, ""];
+      const btnT = document.createElement("button");
+      btnT.type = "button";
+      btnT.className = "btn-navy";
+      btnT.textContent = label;
+      btnT.title = tip;
+      btnT.addEventListener("click", () => {
+        if (!isMyTurn()) return;
+        const needsPick = o.kind === "Cañón" ||
+          (o.kind === "Barco" && countPlayerPorts(state, privateP.id) < MAX_PORTS_PER_PLAYER);
+        if (needsPick) {
+          tacticalPick = { kind: o.kind };
+          fortBuildMode = false;
+          render();
+        } else {
+          dispatchAction({ type: "TRADE_CARDS", kind: o.kind });
+        }
+      });
+      tradeBox.appendChild(btnT);
+    }
+  }
 
   // Actualizar pestaña móvil de Cartas y estado de canje obligatorio
   const sidebarEl = document.getElementById("sidebar");
@@ -912,6 +1007,8 @@ function render() {
     viewerId,
     onCountryRightClick: handleCountryRightClick,
     fortBuildMode: isMyTurn() && fortBuildMode,
+    tacticalPick: isMyTurn() ? tacticalPick : null,
+    airMode: isMyTurn() && airMode,
     isMyTurn: isMyTurn()
   });
   refreshAimOverlay();
@@ -977,6 +1074,18 @@ function handleCountryClick(countryName, shiftKey) {
   if (!node) return;
 
   if (state.phase === "setup1" || state.phase === "setup2" || state.phase === "reinforce") {
+    if (state.phase === "reinforce" && tacticalPick) {
+      if (node.owner !== p.id) return;
+      const kind = tacticalPick.kind;
+      if (kind === "Barco") {
+        if (!isCoastal(countryName)) { showToast(`${countryName} no tiene costa`, "warn"); return; }
+        if (node.port) { showToast(`${countryName} ya es Puerto`, "warn"); return; }
+        if (node.fort) { showToast(`${countryName} tiene un Fuerte`, "warn"); return; }
+      }
+      tacticalPick = null;
+      dispatchAction({ type: "TRADE_CARDS", kind, country: countryName });
+      return;
+    }
     if (node.owner === p.id) {
       if (mustTradeBeforePlacing()) {
         showToast("Tenés 5 cartas: tocá Canjear antes de colocar tropas", "warn");
@@ -985,6 +1094,10 @@ function handleCountryClick(countryName, shiftKey) {
       if (state.phase === "reinforce" && fortBuildMode) {
         if (node.fort) {
           showToast(`${countryName} ya tiene un Fuerte`, "warn");
+          return;
+        }
+        if (node.port) {
+          showToast(`${countryName} es un Puerto`, "warn");
           return;
         }
         fortBuildMode = false;
@@ -1002,6 +1115,10 @@ function handleCountryClick(countryName, shiftKey) {
         if (pendingConts.length > 0) {
           showToast(`Bono obligatorio pendiente en ${pendingConts.join(", ")}`, "warn");
         }
+        return;
+      }
+      if (!canReceiveReinforcements(state, countryName)) {
+        showToast("País cercado: no recibe refuerzos", "warn");
         return;
       }
       dispatchAction({ type: "PLACE_ARMY", country: countryName, amount: shiftKey ? 5 : 1 });
@@ -1038,6 +1155,18 @@ function handleCountryClick(countryName, shiftKey) {
       dispatchAction({ type: "SELECT_COUNTRY", country: null });
       return;
     }
+    if (airMode && (state.tactical?.airCharges || 0) > 0) {
+      const maxAir = Math.min(AIRLIFT_MAX_TROOPS, movableArmiesForFortify(state, state.selectedCountry));
+      if (maxAir <= 0) return;
+      if (maxAir === 1) {
+        airMode = false;
+        dispatchAction({ type: "FORTIFY_MOVE", from: state.selectedCountry, to: countryName, amount: 1, air: true });
+        return;
+      }
+      pendingFortify = { from: state.selectedCountry, to: countryName, maxMove: maxAir, amount: maxAir, air: true };
+      render();
+      return;
+    }
     if (COUNTRIES[state.selectedCountry].neighbors.includes(countryName)) {
       const maxMove = movableArmiesForFortify(state, state.selectedCountry);
       if (maxMove <= 0) return;
@@ -1064,6 +1193,11 @@ function handleCountryRightClick(countryName, shiftKey) {
   const p = currentPlayer(state);
 
   if (state.phase === "setup1" || state.phase === "setup2" || state.phase === "reinforce") {
+    if (tacticalPick) {
+      tacticalPick = null;
+      render();
+      return;
+    }
     if (fortBuildMode) {
       fortBuildMode = false;
       render();
@@ -1398,15 +1532,13 @@ document.getElementById("btn-fortify-cancel").addEventListener("click", () => {
 });
 document.getElementById("btn-fortify-confirm").addEventListener("click", () => {
   if (!pendingFortify) return;
-  const { from, to, amount } = pendingFortify;
+  const { from, to, amount, air } = pendingFortify;
   pendingFortify = null;
-  dispatchAction({ type: "FORTIFY_MOVE", from, to, amount });
+  if (air) airMode = false;
+  dispatchAction({ type: "FORTIFY_MOVE", from, to, amount, air: Boolean(air) });
 });
 
-document.getElementById("btn-trade").addEventListener("click", () => {
-  if (!isMyTurn()) return;
-  dispatchAction({ type: "TRADE_CARDS" });
-});
+
 
 // Guardar / Menú (Local y Host Online) o Salir de sala (Invitado Online)
 document.getElementById("btn-save-menu").addEventListener("click", async () => {
@@ -1578,7 +1710,11 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     if (state && isMyTurn() && !state.paused && state.winnerId === null && !state.showHandoff) {
-      if (fortBuildMode) {
+      if (tacticalPick) {
+        e.preventDefault();
+        tacticalPick = null;
+        render();
+      } else if (fortBuildMode) {
         e.preventDefault();
         fortBuildMode = false;
         render();
@@ -1696,6 +1832,7 @@ window.__teg = {
   rollBattle,
   computeBattleOdds,
   canTrade,
+  tradeOptions,
   findTradeTrio,
   tradeValueForCount,
   continentCount,

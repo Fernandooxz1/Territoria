@@ -1,13 +1,19 @@
-import { COUNTRIES } from "../data/map-data.js";
+import { COUNTRIES, isCoastal } from "../data/map-data.js";
 import { drawCardFromDeck } from "../data/cards.js";
 import { resetTurnClock } from "./clock.js";
 import {
+  AIRLIFT_MAX_TROOPS,
+  MAX_PORTS_PER_PLAYER,
+  MIXED_TRADE_BONUS,
+  battleModifiers,
+  canReceiveReinforcements,
   canTrade,
   checkWin,
-  findTradeTrio,
+  countPlayerPorts,
   ownedCountries,
   rollBattle,
   shuffle,
+  tradeOptions,
   tradeValueForCount
 } from "./rules.js";
 import {
@@ -34,10 +40,11 @@ function resolveSingleRollInternal(st, fxEvents, opts = {}) {
   const defNode = st.map[to];
   if (!attNode || !defNode || attNode.armies < 2 || defNode.owner === currentPlayer(st).id) return null;
 
-  const defFort = Boolean(defNode.fort);
+  const mods = battleModifiers(st, from, to);
+  const defFort = mods.fortActive;
   const attPlayer = currentPlayer(st);
   const defPlayer = st.players.find((pl) => pl.id === defNode.owner);
-  const res = rollBattle(attNode.armies, defNode.armies, Math.random, { defBonus: defFort ? 1 : 0 });
+  const res = rollBattle(attNode.armies, defNode.armies, Math.random, mods);
   attNode.armies -= res.attLosses;
   defNode.armies -= res.defLosses;
   st.battle.lastRoll = res;
@@ -87,6 +94,14 @@ function resolveSingleRollInternal(st, fxEvents, opts = {}) {
     attLosses: res.attLosses,
     defLosses: res.defLosses,
     defFort,
+    mods: {
+      cannon: mods.cannon,
+      fortActive: mods.fortActive,
+      fortAnnulled: mods.fortAnnulled,
+      pinza: mods.pinza,
+      attEncircled: mods.attEncircled,
+      defEncircled: mods.defEncircled
+    },
     conquered: defNode.armies <= 0
   };
 
@@ -114,9 +129,12 @@ function resolveSingleRollInternal(st, fxEvents, opts = {}) {
   if (defNode.armies <= 0) {
     const prevOwner = st.players.find((pl) => pl.id === defNode.owner);
     const hadFort = Boolean(defNode.fort);
+    const hadPort = Boolean(defNode.port);
     defNode.owner = currentPlayer(st).id;
     defNode.armies = 0;
     defNode.fort = false;
+    defNode.port = false;
+    if (st.tactical?.cannon === to) st.tactical.cannon = null;
     st.conqueredThisTurn = true;
     if (st.stats) {
       const attStat = st.stats.byPlayer?.[attPlayer.id];
@@ -125,7 +143,7 @@ function resolveSingleRollInternal(st, fxEvents, opts = {}) {
     }
     fxEvents.push({ type: "conquest", country: to, color: currentPlayer(st).color.hex });
     fxEvents.push({ type: "bounce", country: to });
-    addLog(st, `${currentPlayer(st).name} conquistó ${to} desde ${from}${hadFort ? " (Fuerte destruido)" : ""}.`);
+    addLog(st, `${currentPlayer(st).name} conquistó ${to} desde ${from}${hadFort ? " (Fuerte destruido)" : ""}${hadPort ? " (Puerto destruido)" : ""}.`);
 
     if (prevOwner && ownedCountries(st, prevOwner.id).length === 0) {
       prevOwner.eliminated = true;
@@ -252,8 +270,25 @@ function advanceTurnInternal(st, fxEvents = null) {
 
   st.currentIdx = nextAliveIdx(st, st.currentIdx);
   startReinforcePhaseForCurrent(st);
+  applyPortIncome(st, fxEvents);
   st.showHandoff = !st.online;
   resetTurnClock(st.clock, currentPlayer(st).id);
+}
+
+function applyPortIncome(st, fxEvents = null) {
+  const p = currentPlayer(st);
+  let total = 0;
+  for (const name of ownedCountries(st, p.id)) {
+    if (st.map[name].port) {
+      st.map[name].armies += 1;
+      total++;
+      if (fxEvents) {
+        fxEvents.push({ type: "float", country: name, text: "+1", color: "#9fd3ec" });
+        fxEvents.push({ type: "bounce", country: name });
+      }
+    }
+  }
+  if (total > 0) addLog(st, `${p.name} suma +${total} por ${total === 1 ? "su Puerto" : "sus Puertos"}.`);
 }
 
 export function applyGameAction(st, action) {
@@ -288,6 +323,7 @@ export function applyGameAction(st, action) {
       const { country, amount } = action;
       if (!st.map[country] || st.map[country].owner !== p.id) return { changed: false, fxEvents, sfx };
       if (totalPendingArmies(st) <= 0 || mustTradeBeforePlacing(st)) return { changed: false, fxEvents, sfx };
+      if (!canReceiveReinforcements(st, country)) return { changed: false, fxEvents, sfx };
 
       const want = Math.max(1, Number(amount) || 1);
       const cont = COUNTRIES[country].continent;
@@ -312,7 +348,7 @@ export function applyGameAction(st, action) {
     case "BUILD_FORT": {
       if (st.phase !== "reinforce" || mustTradeBeforePlacing(st)) return { changed: false, fxEvents, sfx };
       const { country } = action;
-      if (!st.map[country] || st.map[country].owner !== p.id || st.map[country].fort) return { changed: false, fxEvents, sfx };
+      if (!st.map[country] || st.map[country].owner !== p.id || st.map[country].fort || st.map[country].port) return { changed: false, fxEvents, sfx };
       if ((st.pendingArmies || 0) < FORT_COST) return { changed: false, fxEvents, sfx };
       if (st.fortBuiltThisTurn || countPlayerForts(st, p.id) >= MAX_FORTS_PER_PLAYER) return { changed: false, fxEvents, sfx };
 
@@ -416,6 +452,7 @@ export function applyGameAction(st, action) {
       const card = p.cards.find((c) => c.id === action.cardId);
       if (!card || !card.country || card.bonusClaimed) return { changed: false, fxEvents, sfx };
       if (!st.map[card.country] || st.map[card.country].owner !== p.id) return { changed: false, fxEvents, sfx };
+      if (!canReceiveReinforcements(st, card.country)) return { changed: false, fxEvents, sfx };
       card.bonusClaimed = true;
       st.map[card.country].armies += 2;
       fxEvents.push({ type: "flash", country: card.country, color: "#86efac", durationMs: 420 });
@@ -427,21 +464,53 @@ export function applyGameAction(st, action) {
 
     case "TRADE_CARDS": {
       if (st.phase !== "reinforce") return { changed: false, fxEvents, sfx };
-      const trio = findTradeTrio(p.cards);
-      if (!trio) return { changed: false, fxEvents, sfx };
-      if (!Array.isArray(st.discard)) st.discard = [];
-      const removed = [];
-      trio.slice().sort((a, b) => b - a).forEach((i) => {
-        const [card] = p.cards.splice(i, 1);
-        if (card) {
-          removed.push(card);
-          st.discard.push({ ...card, bonusClaimed: false });
+      const options = tradeOptions(p.cards);
+      const kind = action.kind || options[0]?.kind;
+      const opt = options.find((o) => o.kind === kind);
+      if (!opt) return { changed: false, fxEvents, sfx };
+
+      const country = action.country;
+      const mine = (c) => Boolean(c && st.map[c] && st.map[c].owner === p.id);
+      const portsFull = countPlayerPorts(st, p.id) >= MAX_PORTS_PER_PLAYER;
+      if (kind === "Cañón" && !mine(country)) return { changed: false, fxEvents, sfx };
+      if (kind === "Barco" && !portsFull) {
+        if (!mine(country) || !isCoastal(country) || st.map[country].port || st.map[country].fort) {
+          return { changed: false, fxEvents, sfx };
         }
+      }
+
+      if (!Array.isArray(st.discard)) st.discard = [];
+      opt.idxs.slice().sort((a, b) => b - a).forEach((i) => {
+        const [card] = p.cards.splice(i, 1);
+        if (card) st.discard.push({ ...card, bonusClaimed: false });
       });
-      const gain = tradeValueForCount(p.tradesDone);
+      const bonus = kind === "Mixto" ? MIXED_TRADE_BONUS : 0;
+      const gain = tradeValueForCount(p.tradesDone) + bonus;
       p.tradesDone++;
       st.pendingArmies += gain;
-      addLog(st, `${p.name} canjeó 3 cartas por +${gain} ejércitos.`);
+      if (!st.tactical) st.tactical = { cannon: null, air: false, airCharges: 0 };
+
+      let extraLog = "";
+      if (kind === "Cañón") {
+        st.tactical.cannon = country;
+        extraLog = ` · ${country} es Cañonero`;
+        fxEvents.push({ type: "flash", country, color: "#e5bf70", durationMs: 420 });
+        fxEvents.push({ type: "float", country, text: "Cañonero", color: "#fde68a" });
+      } else if (kind === "Barco") {
+        if (portsFull) {
+          extraLog = " · ya tenés 2 Puertos";
+        } else {
+          st.map[country].port = true;
+          extraLog = ` · ${country} es Puerto`;
+          fxEvents.push({ type: "flash", country, color: "#9fd3ec", durationMs: 420 });
+          fxEvents.push({ type: "float", country, text: "Puerto", color: "#bfe3f5" });
+        }
+      } else if (kind === "Globo") {
+        st.tactical.air = true;
+        st.tactical.airCharges = (st.tactical.airCharges || 0) + 1;
+        extraLog = " · Puente aéreo";
+      }
+      addLog(st, `${p.name} canjeó 3 cartas por +${gain}${extraLog}.`);
       return { changed: true, fxEvents, sfx: "supply" };
     }
 
@@ -597,17 +666,26 @@ export function applyGameAction(st, action) {
       const { from, to, amount } = action;
       if (!st.map[from] || !st.map[to]) return { changed: false, fxEvents, sfx };
       if (st.map[from].owner !== p.id || st.map[to].owner !== p.id) return { changed: false, fxEvents, sfx };
-      if (!COUNTRIES[from].neighbors.includes(to)) return { changed: false, fxEvents, sfx };
-      const maxMove = movableArmiesForFortify(st, from);
+      if (from === to) return { changed: false, fxEvents, sfx };
+      const isAir = Boolean(action.air);
+      if (isAir) {
+        if (!st.tactical || (st.tactical.airCharges || 0) <= 0) return { changed: false, fxEvents, sfx };
+      } else if (!COUNTRIES[from].neighbors.includes(to)) {
+        return { changed: false, fxEvents, sfx };
+      }
+      const maxMove = isAir
+        ? Math.min(AIRLIFT_MAX_TROOPS, movableArmiesForFortify(st, from))
+        : movableArmiesForFortify(st, from);
       if (maxMove <= 0) return { changed: false, fxEvents, sfx };
       const move = Math.max(1, Math.min(maxMove, Number(amount) || 1));
+      if (isAir) st.tactical.airCharges -= 1;
       st.map[from].armies -= move;
       st.map[to].armies += move;
       if (st.fortifyMode === "strict") {
         if (!st.fortifyLocked) st.fortifyLocked = {};
         st.fortifyLocked[to] = (st.fortifyLocked[to] || 0) + move;
       }
-      addLog(st, `${p.name} reagrupó ${move}: ${from} → ${to}.`);
+      addLog(st, `${p.name} ${isAir ? "trasladó por aire" : "reagrupó"} ${move}: ${from} → ${to}.`);
       if (movableArmiesForFortify(st, from) <= 0) st.selectedCountry = null;
       fxEvents.push({ type: "bounce", country: from });
       fxEvents.push({ type: "bounce", country: to });

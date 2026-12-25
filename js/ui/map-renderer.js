@@ -2,6 +2,8 @@ import { CONTINENTS, COUNTRIES, COUNTRY_NAMES, SEA_EDGES, WRAP_ROUTES } from "..
 import { continentCount, continentTotal } from "../data/objectives.js";
 import { emblemSvgHtml } from "../data/emblems.js";
 import { currentPlayer, isCountryVisibleTo, movableArmiesForFortify } from "../engine/state.js";
+import { isCoastal } from "../data/map-data.js";
+import { isEncircled } from "../engine/rules.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const xlinkNS = "http://www.w3.org/1999/xlink";
@@ -724,7 +726,7 @@ export function renderMap(state, onCountryClick, onCountryHover = null, opts = {
     if (countryTitleEls[name] && owner) {
       countryTitleEls[name].textContent = fogged
         ? `${name} (${owner.name}: ?)`
-        : `${name} (${owner.name}: ${cell.armies}${cell.fort ? " · Fuerte" : ""})`;
+        : `${name} (${owner.name}: ${cell.armies}${cell.fort ? " · Fuerte" : ""}${cell.port ? " · Puerto" : ""}${isEncircled(state, name) ? " · Cercado" : ""})`;
     }
   }
 
@@ -734,9 +736,20 @@ export function renderMap(state, onCountryClick, onCountryHover = null, opts = {
 
   // Resaltado contextual en Incorporar: países elegibles para Fuerte o continentes con bono obligatorio pendiente
   if (state.phase === "reinforce" && opts.isMyTurn !== false) {
-    if (opts.fortBuildMode) {
+    if (opts.tacticalPick) {
+      const kind = opts.tacticalPick.kind;
       for (const name of COUNTRY_NAMES) {
-        if (state.map[name].owner === p.id && !state.map[name].fort) {
+        const cell = state.map[name];
+        if (cell.owner !== p.id) continue;
+        if (kind === "Barco" && (!isCoastal(name) || cell.port || cell.fort)) continue;
+        highlightGroupEl.appendChild(svgEl("path", {
+          d: COUNTRIES[name].path,
+          class: "country-fort-eligible"
+        }));
+      }
+    } else if (opts.fortBuildMode) {
+      for (const name of COUNTRY_NAMES) {
+        if (state.map[name].owner === p.id && !state.map[name].fort && !state.map[name].port) {
           highlightGroupEl.appendChild(svgEl("path", {
             d: COUNTRIES[name].path,
             class: "country-fort-eligible"
@@ -770,7 +783,12 @@ export function renderMap(state, onCountryClick, onCountryHover = null, opts = {
     if (canFrom) {
       for (const nb of COUNTRIES[state.selectedCountry].neighbors) {
         if (state.phase === "attack" && state.map[nb].owner !== p.id) validTargets.add(nb);
-        if (state.phase === "fortify" && state.map[nb].owner === p.id) validTargets.add(nb);
+        if (state.phase === "fortify" && !opts.airMode && state.map[nb].owner === p.id) validTargets.add(nb);
+      }
+      if (state.phase === "fortify" && opts.airMode) {
+        for (const name of COUNTRY_NAMES) {
+          if (name !== state.selectedCountry && state.map[name].owner === p.id) validTargets.add(name);
+        }
       }
     }
   }
@@ -854,6 +872,32 @@ export function renderMap(state, onCountryClick, onCountryHover = null, opts = {
           "stroke-linejoin": "round"
         }));
         badgeGroup.appendChild(fortG);
+      }
+      if (cell.port) {
+        const portG = svgEl("g", { class: "port-crest", transform: `translate(${c.x + 17}, ${c.y - 10})` });
+        portG.appendChild(svgEl("circle", { cx: 0, cy: 0, r: 7.6, class: "port-crest-bg" }));
+        portG.appendChild(svgEl("circle", { cx: 0, cy: -3.6, r: 1.5, class: "port-crest-anchor" }));
+        portG.appendChild(svgEl("path", {
+          d: "M 0 -2 V 4.6 M -2.8 0 H 2.8 M -4.4 2 Q -4 4.8 0 4.8 Q 4 4.8 4.4 2",
+          class: "port-crest-anchor"
+        }));
+        badgeGroup.appendChild(portG);
+      }
+      if (state.tactical?.cannon === name) {
+        const canG = svgEl("g", { class: "cannon-crest", transform: `translate(${c.x - 17}, ${c.y - 10})` });
+        canG.appendChild(svgEl("circle", { cx: 0, cy: 0, r: 7.6, class: "cannon-crest-bg" }));
+        canG.appendChild(svgEl("rect", {
+          x: -5, y: -2, width: 10, height: 4, rx: 1.4,
+          transform: "rotate(-28)", class: "cannon-crest-metal"
+        }));
+        canG.appendChild(svgEl("circle", { cx: -1.6, cy: 3, r: 2.4, class: "cannon-crest-metal" }));
+        badgeGroup.appendChild(canG);
+      }
+      if (isEncircled(state, name)) {
+        tokensGroupEl.appendChild(svgEl("circle", {
+          cx: c.x, cy: c.y, r: tier === "fortress" ? 19.5 : tier === "shield" ? 17 : 14.8,
+          class: "encircled-ring"
+        }));
       }
     }
 

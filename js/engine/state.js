@@ -62,7 +62,7 @@ export function createGameState(playerConfigs, winTarget, useSecret = true, opts
   const deckCountries = shuffle(COUNTRY_NAMES);
   deckCountries.forEach((cName, idx) => {
     const owner = order[idx % order.length].id;
-    map[cName] = { owner, armies: 1, fort: false };
+    map[cName] = { owner, armies: 1, fort: false, port: false };
   });
 
   const target = Math.max(10, Math.min(50, Number(winTarget) || 30));
@@ -79,6 +79,7 @@ export function createGameState(playerConfigs, winTarget, useSecret = true, opts
     continentBonusMode: continentBonusMode === "mandatory" ? "mandatory" : "free",
     deck: createShuffledDeck(shuffle),
     discard: [],
+    tactical: { cannon: null, air: false, airCharges: 0 },
     stats: createEmptyStats(order),
     winReason: null,
     currentIdx: 0,
@@ -140,7 +141,10 @@ export function ensureStateCompatibility(st) {
   if (typeof st.fortBuiltThisTurn !== "boolean") st.fortBuiltThisTurn = false;
   for (const name of COUNTRY_NAMES) {
     if (st.map[name] && typeof st.map[name].fort !== "boolean") st.map[name].fort = false;
+    if (st.map[name] && typeof st.map[name].port !== "boolean") st.map[name].port = false;
   }
+  if (!st.tactical || typeof st.tactical !== "object") st.tactical = { cannon: null, air: false, airCharges: 0 };
+  if (typeof st.tactical.airCharges !== "number") st.tactical.airCharges = 0;
   if (typeof st.winReason === "undefined") st.winReason = null;
   if (typeof st.lastRollSummary === "undefined") st.lastRollSummary = null;
   if (!Array.isArray(st.log)) st.log = [];
@@ -187,6 +191,8 @@ export function buildFilteredState(fullState, recipientId) {
       if (!vis.has(c) && clone.map[c]) {
         clone.map[c].armies = null;
         clone.map[c].fort = false;
+        clone.map[c].port = false;
+        if (clone.tactical?.cannon === c) clone.tactical.cannon = null;
       }
     }
   }
@@ -257,6 +263,7 @@ export function startReinforcePhaseForCurrent(st) {
   st.continentPending = {};
   st.fortifyLocked = {};
   st.fortBuiltThisTurn = false;
+  st.tactical = { cannon: null, air: false, airCharges: 0 };
   if (st.continentBonusMode === "mandatory" && reinf.won.length > 0) {
     st.pendingArmies = reinf.base;
     for (const w of reinf.won) {

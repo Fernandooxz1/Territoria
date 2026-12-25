@@ -1174,6 +1174,59 @@ body.lite-mode .countries-ink-layer {
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Marcadores tácticos en el mapa: Puerto, Cañonero y Cerco */
+.port-crest,
+.cannon-crest {
+  pointer-events: none;
+}
+
+.port-crest-bg {
+  fill: #9fc0d3;
+  stroke: #1c1108;
+  stroke-width: 1.2;
+}
+
+.port-crest-anchor {
+  fill: none;
+  stroke: #1c1108;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.cannon-crest-bg {
+  fill: #7d201b;
+  stroke: #1c1108;
+  stroke-width: 1.2;
+}
+
+.cannon-crest-metal {
+  fill: #e5bf70;
+  stroke: #1c1108;
+  stroke-width: 0.8;
+}
+
+.encircled-ring {
+  fill: none;
+  stroke: #2b0f0c;
+  stroke-width: 2.2;
+  stroke-dasharray: 3 2.4;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.trade-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.trade-options button {
+  padding: 5px 9px;
+  font-size: 0.82rem;
 }
 
 /* Probabilidad de combate y Parte de guerra */

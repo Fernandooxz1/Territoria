@@ -313,15 +313,20 @@
         <button id="btn-cards-help" type="button" class="help-btn" title="Reglas de cartas y bono +2">?</button>
       </div>
       <div id="cards-help-box" class="cards-help-box hidden">
-        <div><strong>Canje:</strong> 3 iguales o 3 distintas (+4, +7, +10, +15...).</div>
-        <div><strong>Bono +2:</strong> si tenés el país de una carta, podés cobrar +2 ejércitos en Incorporar (1 vez por carta).</div>
-        <div><strong>Fuerte (-3):</strong> en Incorporar, máx. 2 activos (1/turno). Suma +1 al dado más alto al defender; se destruye al caer.</div>
+        <div><strong>Canje:</strong> 3 iguales o 3 distintas (+4, +7, +10, +15...). 3 distintas: +2 extra.</div>
+        <div><strong>3 Cañones:</strong> un país tuyo ataca con +1 dado y anula Fuertes ese turno.</div>
+        <div><strong>3 Barcos:</strong> un país con costa pasa a Puerto: +1 tropa por turno (máx. 2).</div>
+        <div><strong>3 Globos:</strong> mové hasta 5 tropas a cualquier país tuyo; permite reforzar cercados.</div>
+        <div><strong>Bono +2:</strong> si tenés el país de una carta, cobrás +2 en Incorporar (1 vez por carta).</div>
+        <div><strong>Fuerte (-3):</strong> máx. 2. Defiende con 1 dado extra. Cae con el país.</div>
+        <div><strong>Pinza:</strong> 2 países tuyos con 2+ tropas junto al objetivo: +1 a tu dado más alto.</div>
+        <div><strong>Cerco:</strong> sin vecinos propios: -1 a tu dado más alto y sin refuerzos.</div>
         <div><strong>Niebla:</strong> solo ves tropas de tus países y limítrofes; el resto figura con ?.</div>
       </div>
       <div id="cards-list" class="cards-list" style="margin-top:6px;"></div>
       <div class="trade-row">
         <span id="trade-info" class="trade-info"></span>
-        <button id="btn-trade" type="button" class="btn-navy" style="padding:5px 10px;font-size:0.84rem;">Canjear</button>
+        <div id="trade-options" class="trade-options"></div>
       </div>
     </div>
 

@@ -201,6 +201,13 @@ for (const name of COUNTRY_NAMES) {
   }
 }
 
+// Países sin salida al mar (no pueden ser Puerto)
+export const INLAND_COUNTRIES = new Set(["Aral", "Mongolia", "Gobi"]);
+
+export function isCoastal(name) {
+  return Boolean(COUNTRIES[name]) && !INLAND_COUNTRIES.has(name);
+}
+
 export const BORDER_PAIRS = [];
 for (let i = 0; i < COUNTRY_NAMES.length; i++) {
   const a = COUNTRY_NAMES[i];
